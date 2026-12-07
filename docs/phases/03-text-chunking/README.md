@@ -38,15 +38,21 @@ Chunks respect the documented size/overlap policy, source metadata remains trace
 
 ## 10. Completion checklist
 
-- [ ] Chunk policy selected and explained.
-- [ ] Reusable chunker implemented.
+- [x] Chunk policy selected and explained.
+- [x] Reusable chunker implemented.
 - [ ] Metadata and boundary tests pass.
-- [ ] Documentation includes a small input/output example.
+- [x] Documentation includes a small input/output example.
 
 ## 11. Status
 
-**Not Started**
+**In Progress — implementation complete; verification pending**
 
 ## 12. Implementation notes and decisions
 
-Begin with a simple rule-based splitter and measure its behavior on the project fixtures before considering token-aware complexity.
+The splitter uses a deterministic standard-library approximation: Unicode word/number/underscore runs and individual punctuation marks count as tokens; whitespace separates tokens. Defaults are 500 approximate tokens and 100 overlap tokens, configurable with `CHUNK_SIZE_TOKENS` and `CHUNK_OVERLAP_TOKENS`. Size must be positive; overlap is non-negative and less than size. This avoids adding a tokenizer dependency, though counts may differ from a later embedding model.
+
+The splitter prefers paragraph boundaries, then sentence-ending punctuation, then token boundaries. It joins a document's extracted pages with a paragraph separator and retains `page_number` (first page), `page_start`, and `page_end`; TXT page references are null. Overlap repeats preceding tokens between adjacent chunks. Chunk IDs are stable for identical document ID/index/content. Reprocessing replaces stored rows and sets chunking status; document deletion cascades to chunks. No headings are inferred because extraction does not currently provide reliable section structure.
+
+Example: `Alpha paragraph.\n\nBeta paragraph.` under a sufficiently large limit produces one chunk with all source text, `chunk_index: 0`, and an approximate token count of 6.
+
+Verification pending: Windows App Control blocked PyMuPDF's native extension and Node/esbuild startup in the prior attempt. Run `pytest` from `backend/`, plus `npm test` and `npm run build` from `frontend/` where these tools are permitted.

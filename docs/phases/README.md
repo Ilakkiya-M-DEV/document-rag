@@ -6,7 +6,7 @@ Complete the roadmap in order. Each phase brief is the scope boundary and accept
 | --- | --- | --- | --- |
 | 01 | Project Setup and Foundation | Completed | [Phase 01](01-project-setup-and-foundation/README.md) |
 | 02 | Document Ingestion and Extraction | In Progress | [Phase 02](02-document-ingestion-and-extraction/README.md) |
-| 03 | Text Chunking | Not Started | [Phase 03](03-text-chunking/README.md) |
+| 03 | Text Chunking | In Progress | [Phase 03](03-text-chunking/README.md) |
 | 04 | Embedding Generation | Not Started | [Phase 04](04-embedding-generation/README.md) |
 | 05 | Vector Storage | Not Started | [Phase 05](05-vector-storage/README.md) |
 | 06 | Semantic Retrieval | Not Started | [Phase 06](06-semantic-retrieval/README.md) |

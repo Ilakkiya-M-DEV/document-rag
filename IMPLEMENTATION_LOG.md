@@ -66,3 +66,19 @@ No document upload, extraction, chunking, embeddings, vector storage, retrieval,
 
 - SQLite keeps the phase's durable metadata registry simple and does not introduce a vector database. Upload limit defaults to 10 MiB and is configurable. No OCR, chunking, embeddings, retrieval, or chat was added.
 - Phase status remains In Progress until tests can run. The host's App Control policy blocked PyMuPDF's `_mupdf` native module and Node/esbuild process startup (`spawn EPERM`). Therefore no Phase 02 test result is claimed. Rerun `pytest` in `backend/` and `npm test` plus `npm run build` in `frontend/` on a host permitting these tools.
+
+## 2026-12-07 - Phase 03, Task 03: Text Chunking and Document Segmentation
+
+**Status: Implementation complete; verification pending.**
+
+### Implemented
+
+- Added a configurable deterministic splitter that prefers paragraphs, then sentence boundaries, then token boundaries; applies token overlap and preserves source tokens.
+- Added SQLite chunk/status persistence, stable chunk IDs, and page ranges across multi-page PDFs.
+- Added chunk generation and inspection API endpoints and a frontend selection/generation/inspection interface.
+- Added unit, service, API, and frontend tests for boundaries, overlap, metadata, empty input, multi-page traceability, and repeated chunking.
+
+### Decisions and verification
+
+- Token count is a documented standard-library approximation (Unicode word runs plus individual punctuation), with defaults of 500 and overlap 100. It adds no package dependency and may differ from the future embedding model tokenizer.
+- Phase 03 remains In Progress pending executable test suites. Windows App Control previously blocked native PyMuPDF and Node/esbuild process startup. Rerun the test suites in a permitted environment.

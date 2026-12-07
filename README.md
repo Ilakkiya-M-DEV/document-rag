@@ -26,7 +26,7 @@ Finding a reliable answer in a collection of PDFs and text files can require rea
 | Vector storage | ChromaDB |
 | Local generation | Ollama |
 
-Phase 02 adds PyMuPDF and multipart upload support. Chunking, embeddings, ChromaDB, Ollama, LangChain, and LlamaIndex remain excluded so the pipeline is implemented incrementally.
+Phase 02 adds PyMuPDF and multipart upload support; Phase 03 adds transparent text chunking. Embeddings, ChromaDB, Ollama, LangChain, and LlamaIndex remain excluded so the pipeline is implemented incrementally.
 
 ## High-level architecture
 
@@ -106,4 +106,4 @@ Read [AGENTS.md](AGENTS.md) and the relevant directory instructions before chang
 
 ## Current development status
 
-**Phase 01: Completed. Phase 02: Implemented; verification blocked in this environment.** Phase 02 adds PDF/TXT upload, extraction, local persistence, and document management UI. Windows App Control blocked the PyMuPDF native extension and Node/esbuild subprocess creation during this run; see the phase brief for checks to rerun. Phase 03 and later remain unstarted. See the [phase tracker](docs/phases/README.md).
+**Phase 01: Completed. Phase 02: In Progress. Phase 03: In Progress.** Phase 02 adds PDF/TXT upload, extraction, local persistence, and document management. Phase 03 adds configurable chunking and inspection. Test completion for these phases is limited by Windows App Control blocking the PyMuPDF native extension and Node/esbuild subprocess startup; see their phase briefs for checks to rerun. Phase 04 and later remain unstarted. See the [phase tracker](docs/phases/README.md).
