@@ -26,7 +26,7 @@ Finding a reliable answer in a collection of PDFs and text files can require rea
 | Vector storage | ChromaDB |
 | Local generation | Ollama |
 
-The first working stage does not yet include the document and RAG dependencies. LangChain and LlamaIndex are intentionally excluded so the pipeline remains explicit.
+Phase 02 adds PyMuPDF and multipart upload support. Chunking, embeddings, ChromaDB, Ollama, LangChain, and LlamaIndex remain excluded so the pipeline is implemented incrementally.
 
 ## High-level architecture
 
@@ -98,7 +98,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API is at `http://localhost:8000`, with interactive API documentation at `/docs`. `GET /api/health` returns `{"status":"healthy","message":"Document RAG backend is running"}`. Set `APP_TITLE`, `APP_VERSION`, `LOG_LEVEL`, or comma-separated `CORS_ALLOWED_ORIGINS` in the environment to override backend defaults. To run backend tests, install `requirements-dev.txt` and run `pytest` from `backend/`. The frontend calls the health endpoint when it loads.
+The API is at `http://localhost:8000`, with interactive API documentation at `/docs`. `GET /api/health` returns `{"status":"healthy","message":"Document RAG backend is running"}`. Documents use `POST /api/documents/upload`, `GET /api/documents`, `GET /api/documents/{document_id}`, and `DELETE /api/documents/{document_id}`. The default upload limit is 10 MiB; local originals and extracted text metadata persist under `backend/data/`. Configure with `DOCUMENT_STORAGE_DIR`, `DOCUMENT_DATABASE_PATH`, and `MAX_UPLOAD_SIZE_MB`, as well as app/CORS settings. To run backend tests, install `requirements-dev.txt` alongside runtime requirements and run `pytest` from `backend/`.
 
 ## Development workflow
 
@@ -106,4 +106,4 @@ Read [AGENTS.md](AGENTS.md) and the relevant directory instructions before chang
 
 ## Current development status
 
-**Foundation (Phase 01): Completed.** The React/Vite/TypeScript shell, reusable API client, health service, accessible connection states, and modular FastAPI health endpoint are implemented. Frontend/backend unit tests, live connected/stopped HTTP integration checks, CORS preflight, headless rendering, and the production build passed. No document ingestion, chunking, embeddings, vector storage, retrieval, or LLM generation has been implemented. See the [phase tracker](docs/phases/README.md).
+**Phase 01: Completed. Phase 02: Implemented; verification blocked in this environment.** Phase 02 adds PDF/TXT upload, extraction, local persistence, and document management UI. Windows App Control blocked the PyMuPDF native extension and Node/esbuild subprocess creation during this run; see the phase brief for checks to rerun. Phase 03 and later remain unstarted. See the [phase tracker](docs/phases/README.md).

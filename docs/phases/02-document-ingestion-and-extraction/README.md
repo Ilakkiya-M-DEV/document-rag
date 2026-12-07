@@ -45,8 +45,10 @@ Valid PDF/TXT files produce inspectable text with source metadata; invalid input
 
 ## 11. Status
 
-**Not Started**
+**In Progress — implementation complete; verification blocked**
 
 ## 12. Implementation notes and decisions
 
-Retain page boundaries for PDFs so later chunks and citations can refer back to source pages. Define a local storage and cleanup policy before accepting files.
+Retain page boundaries for PDFs so later chunks and citations can refer back to source pages. Originals use UUID filenames under `backend/data/documents`; SQLite stores display metadata and extracted page text. SQLite provides a durable registry without adding a vector-store dependency. Uploads are staged in 64 KiB reads, capped at 10 MiB by default, and validated by signature/decoding before being committed. Delete removes the original and cascades to extracted text. The browser receives metadata only.
+
+Verification limitation: Windows App Control blocked PyMuPDF's `_mupdf` native extension and Node/esbuild subprocess creation in this environment, so automated suites could not execute here. Run `pytest` from `backend/` and `npm test` plus `npm run build` from `frontend/` where native tools are permitted.

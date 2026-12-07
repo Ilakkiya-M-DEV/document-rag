@@ -50,3 +50,19 @@ FastAPI's `/docs` page provides OpenAPI documentation. Local CORS defaults allow
 Python 3.11.18 was available through the existing `uv`-managed interpreter. Machine application control blocked running the copied virtual-environment interpreter directly, so tests and Uvicorn used that managed interpreter with packages in `backend/.venv/Lib/site-packages`. The documented setup commands remain the standard virtual-environment workflow for a normal Python installation.
 
 No document upload, extraction, chunking, embeddings, vector storage, retrieval, or LLM functionality was added.
+
+## 2026-12-07 - Phase 02, Task 02: Document Ingestion and Text Extraction
+
+**Status: Implementation complete; verification blocked by host policy.**
+
+### Implemented
+
+- Added bounded streaming upload staging, PDF/TXT type checks, UTF-8 TXT decoding, PyMuPDF page extraction, conservative whitespace normalization, and explicit errors for invalid, empty, encrypted, and oversized files.
+- Added UUID-named original-file storage and a SQLite document registry with extracted page text. Delete removes the original and cascades to extracted text; records persist across restarts.
+- Added upload, list, detail, and delete endpoints plus metadata-only frontend upload/list/delete controls.
+- Added unit and API tests for extraction, validation, persistence, error cases, and lifecycle behavior.
+
+### Decisions and limitations
+
+- SQLite keeps the phase's durable metadata registry simple and does not introduce a vector database. Upload limit defaults to 10 MiB and is configurable. No OCR, chunking, embeddings, retrieval, or chat was added.
+- Phase status remains In Progress until tests can run. The host's App Control policy blocked PyMuPDF's `_mupdf` native module and Node/esbuild process startup (`spawn EPERM`). Therefore no Phase 02 test result is claimed. Rerun `pytest` in `backend/` and `npm test` plus `npm run build` in `frontend/` on a host permitting these tools.
