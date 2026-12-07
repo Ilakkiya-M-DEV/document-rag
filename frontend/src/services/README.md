@@ -18,4 +18,4 @@ Services use browser APIs such as `fetch` and are called by components or applic
 
 ## Implementation status
 
-`api.ts` currently defines the health response type and `getHealth()`. Add services alongside explicitly requested API features.
+`api/apiClient.ts` centralizes JSON HTTP handling, `api/apiConfig.ts` reads the API base URL, and `healthService.ts` validates the health payload. Add endpoint-specific services alongside explicitly requested API features.

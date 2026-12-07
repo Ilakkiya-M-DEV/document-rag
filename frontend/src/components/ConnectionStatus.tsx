@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { getHealth } from '../services/api'
+import { getHealth } from '../services/healthService'
 
 type Connection = 'checking' | 'connected' | 'disconnected'
 
 export default function ConnectionStatus() {
   const [connection, setConnection] = useState<Connection>('checking')
-  const [message, setMessage] = useState('Checking backend…')
+  const [message, setMessage] = useState('Checking backend...')
 
   useEffect(() => {
     let active = true
@@ -25,7 +25,9 @@ export default function ConnectionStatus() {
         setConnection('disconnected')
         setMessage('Could not reach the backend. Check that FastAPI is running.')
       })
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [])
 
   return (

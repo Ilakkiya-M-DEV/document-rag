@@ -9,7 +9,8 @@ The frontend presents the local Document RAG Assistant and communicates with Fas
 - React and React DOM for UI; TypeScript for typed application code; Vite for local development and builds; CSS for styling.
 - `src/App.tsx`: current top-level layout.
 - `src/components/`: reusable interface components, including backend connection status.
-- `src/services/`: API requests and response types.
+- `src/services/api/`: shared HTTP client and API base URL configuration.
+- `src/services/healthService.ts`: typed health-check endpoint.
 - `src/main.tsx`, `src/style.css`: app entry and global styles.
 
 ## Component organization
@@ -18,7 +19,7 @@ Keep components focused and accessible. Components own presentation and local in
 
 ## API integration and configuration
 
-`src/services/api.ts` reads `VITE_API_BASE_URL` and calls `GET /api/health`. Copy `.env.example` to `.env` to override the local default. Vite exposes only variables prefixed with `VITE_` to browser code; never put secrets there. The connection component shows checking, connected, and disconnected states.
+`src/services/api/apiClient.ts` centralizes JSON HTTP handling; `apiConfig.ts` reads `VITE_API_BASE_URL`; `healthService.ts` validates the health payload. Copy `.env.example` to `.env` to override the local default. Vite exposes only variables prefixed with `VITE_` to browser code; never put secrets there. The connection component shows checking, connected, and disconnected states.
 
 ## Commands
 
@@ -26,7 +27,8 @@ Keep components focused and accessible. Components own presentation and local in
 npm install
 npm run dev
 npm run build
+npm test
 npm run preview
 ```
 
-Run these from `frontend/`. The production build runs TypeScript project checks and Vite bundling. No separate frontend test runner is configured yet; add one when a phase requires it and document the setup.
+Run these from `frontend/`. The production build runs TypeScript project checks and Vite bundling. `npm test` runs Vitest and Testing Library unit tests for the health service, layout, and connection states. A live HTTP smoke check is opt-in: start FastAPI in another terminal, set `$env:VITE_HEALTH_INTEGRATION_MODE='connected'` and `$env:VITE_API_BASE_URL='http://127.0.0.1:8000'`, then run `npm test`. Set the mode to `stopped` with FastAPI shut down to verify the network-error path.
