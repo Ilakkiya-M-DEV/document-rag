@@ -47,6 +47,15 @@ export async function postForm<T>(path: string, formData: FormData): Promise<T> 
   }
 }
 
+export async function postRequest<T>(path: string): Promise<T> {
+  const response = await send(path, { method: 'POST' })
+  try {
+    return await response.json() as T
+  } catch {
+    throw new ApiError('The backend returned an invalid JSON response.', response.status)
+  }
+}
+
 export async function deleteRequest(path: string): Promise<void> {
   await send(path, { method: 'DELETE' })
 }

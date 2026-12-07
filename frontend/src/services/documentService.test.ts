@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './api/apiClient'
 import {
   deleteDocument,
+  generateDocumentChunks,
+  getDocumentChunks,
   listDocuments,
   uploadDocument,
   type DocumentMetadata,
@@ -20,6 +22,35 @@ const documentRecord: DocumentMetadata = {
 }
 
 describe('documentService', () => {
+  it('generates and retrieves chunks for the selected document', async () => {
+    const response = {
+      document_id: 'doc-123',
+      chunking_status: 'completed' as const,
+      total_chunks: 1,
+      chunks: [{
+        chunk_id: 'chunk-1', document_id: 'doc-123', chunk_index: 0,
+        page_number: 1, page_start: 1, page_end: 1, text: 'Evidence.',
+        token_count: 2, original_filename: 'notes.txt',
+      }],
+    }
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(mockJsonResponse(response))
+      .mockResolvedValueOnce(mockJsonResponse(response)))
+
+    await expect(generateDocumentChunks('doc/123')).resolves.toEqual(response)
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/api/documents/doc%2F123/chunk'),
+      expect.objectContaining({ method: 'POST' }),
+    )
+    await expect(getDocumentChunks('doc/123')).resolves.toEqual(response)
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('/api/documents/doc%2F123/chunks'),
+      expect.objectContaining({ method: undefined }),
+    )
+  })
+
   it('uploads a selected file as multipart form data', async () => {
     const file = new File(['meeting notes'], 'notes.txt', { type: 'text/plain' })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockJsonResponse(documentRecord, 201)))

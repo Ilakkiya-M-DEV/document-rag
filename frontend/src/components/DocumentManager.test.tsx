@@ -72,4 +72,32 @@ describe('DocumentManager', () => {
     expect(await screen.findByText('Deleted notes.txt.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('notes.txt')).not.toBeInTheDocument())
   })
+
+  it('generates and displays chunk text, index, page, and total', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(mockJsonResponse([record]))
+      .mockResolvedValueOnce(mockJsonResponse({
+        document_id: 'doc-123',
+        chunking_status: 'completed',
+        total_chunks: 1,
+        chunks: [{
+          chunk_id: 'chunk-1', document_id: 'doc-123', chunk_index: 0,
+          page_number: 1, page_start: 1, page_end: 2,
+          text: 'Text from both pages.', token_count: 5,
+          original_filename: 'notes.txt',
+        }],
+      }))
+    render(<DocumentManager />)
+
+    fireEvent.change(await screen.findByLabelText('Inspect document chunks'), {
+      target: { value: 'doc-123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate chunks' }))
+
+    expect(await screen.findByRole('heading', { name: /generated chunks/i })).toBeInTheDocument()
+    expect(screen.getByText('1')).toBeInTheDocument()
+    expect(screen.getByText('Chunk 1')).toBeInTheDocument()
+    expect(screen.getByText('Pages 1–2 · 5 tokens')).toBeInTheDocument()
+    expect(screen.getByText('Text from both pages.')).toBeInTheDocument()
+  })
 })

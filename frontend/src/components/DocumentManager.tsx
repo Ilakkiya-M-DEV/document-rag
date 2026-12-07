@@ -3,6 +3,9 @@ import {
   deleteDocument,
   listDocuments,
   uploadDocument,
+  generateDocumentChunks,
+  getDocumentChunks,
+  type ChunkListResponse,
   type DocumentMetadata,
 } from '../services/documentService'
 import { ApiError } from '../services/api/apiClient'
@@ -27,6 +30,9 @@ export default function DocumentManager() {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [selectedDocumentId, setSelectedDocumentId] = useState('')
+  const [chunkResult, setChunkResult] = useState<ChunkListResponse | null>(null)
+  const [isChunking, setIsChunking] = useState(false)
   const [inputKey, setInputKey] = useState(0)
 
   useEffect(() => {
@@ -68,6 +74,8 @@ export default function DocumentManager() {
     try {
       const uploaded = await uploadDocument(selectedFile)
       setDocuments((current) => [uploaded, ...current])
+      setSelectedDocumentId(uploaded.document_id)
+      setChunkResult(null)
       setNotice(`Uploaded ${uploaded.original_filename}.`)
       setSelectedFile(null)
       setInputKey((current) => current + 1)
@@ -87,11 +95,33 @@ export default function DocumentManager() {
       setDocuments((current) => current.filter(
         (item) => item.document_id !== document.document_id,
       ))
+      if (selectedDocumentId === document.document_id) {
+        setSelectedDocumentId('')
+        setChunkResult(null)
+      }
       setNotice(`Deleted ${document.original_filename}.`)
     } catch (requestError: unknown) {
       setError(describeError(requestError, 'Delete'))
     } finally {
       setDeletingId(null)
+    }
+  }
+
+  async function handleChunkAction(action: 'generate' | 'inspect') {
+    if (!selectedDocumentId) return
+    setIsChunking(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = action === 'generate'
+        ? await generateDocumentChunks(selectedDocumentId)
+        : await getDocumentChunks(selectedDocumentId)
+      setChunkResult(result)
+    } catch (requestError: unknown) {
+      setChunkResult(null)
+      setError(describeError(requestError, action === 'generate' ? 'Chunk generation' : 'Chunk inspection'))
+    } finally {
+      setIsChunking(false)
     }
   }
 
@@ -157,6 +187,67 @@ export default function DocumentManager() {
           ))}
         </ul>
       ) : null}
+
+      {documents.length > 0 && (
+        <div className="chunk-controls">
+          <label htmlFor="chunk-document">Inspect document chunks</label>
+          <select
+            id="chunk-document"
+            value={selectedDocumentId}
+            onChange={(event) => {
+              setSelectedDocumentId(event.currentTarget.value)
+              setChunkResult(null)
+              setError(null)
+            }}
+            disabled={isChunking}
+          >
+            <option value="">Select a document</option>
+            {documents.map((document) => (
+              <option key={document.document_id} value={document.document_id}>
+                {document.original_filename}
+              </option>
+            ))}
+          </select>
+          <div className="chunk-controls__actions">
+            <button type="button" disabled={!selectedDocumentId || isChunking} onClick={() => void handleChunkAction('generate')}>
+              {isChunking ? 'Processing...' : 'Generate chunks'}
+            </button>
+            <button type="button" disabled={!selectedDocumentId || isChunking} onClick={() => void handleChunkAction('inspect')}>
+              Inspect saved chunks
+            </button>
+          </div>
+        </div>
+      )}
+
+      {chunkResult && (
+        <section className="chunk-results" aria-labelledby="chunks-title" aria-live="polite">
+          <h3 id="chunks-title">Generated chunks <span>{chunkResult.total_chunks}</span></h3>
+          {chunkResult.chunking_status !== 'completed' ? (
+            <p className="documents-empty">Chunk status: {chunkResult.chunking_status}</p>
+          ) : chunkResult.chunks.length === 0 ? (
+            <p className="documents-empty">No chunks have been generated yet.</p>
+          ) : (
+            <ol className="chunk-list">
+              {chunkResult.chunks.map((chunk) => (
+                <li className="chunk-card" key={chunk.chunk_id}>
+                  <div className="chunk-card__heading">
+                    <strong>Chunk {chunk.chunk_index + 1}</strong>
+                    <span>
+                      {chunk.page_start === null
+                        ? 'TXT source'
+                        : chunk.page_start === chunk.page_end
+                          ? `Page ${chunk.page_start}`
+                          : `Pages ${chunk.page_start}–${chunk.page_end}`}
+                      {` · ${chunk.token_count} tokens`}
+                    </span>
+                  </div>
+                  <p>{chunk.text}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
     </section>
   )
 }
