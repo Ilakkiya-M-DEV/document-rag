@@ -25,6 +25,10 @@ class JsonFormatter(logging.Formatter):
         error_type = getattr(record, "error_type", None)
         if error_type:
             payload["error_type"] = str(error_type)
+        for field in ("document_id", "file_type", "file_size"):
+            value = getattr(record, field, None)
+            if value is not None:
+                payload[field] = str(value)
         return json.dumps(payload, ensure_ascii=False)
 
 

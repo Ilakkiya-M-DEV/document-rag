@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.logging_config import configure_logging
+from app.ingestion.exceptions import DocumentError
 
 settings = get_settings()
 configure_logging(settings.log_level)
@@ -32,11 +33,29 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_allowed_origins),
     allow_credentials=False,
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
 app.include_router(api_router)
+
+
+@app.exception_handler(DocumentError)
+async def handle_document_error(
+    _request: Request, exception: DocumentError
+) -> JSONResponse:
+    if exception.status_code >= 500:
+        logger.error(
+            "document_operation_failed",
+            extra={
+                "event": "documents.operation_failed",
+                "error_type": type(exception).__name__,
+            },
+        )
+    return JSONResponse(
+        status_code=exception.status_code,
+        content={"detail": exception.detail},
+    )
 
 
 @app.exception_handler(Exception)
