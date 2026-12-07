@@ -247,3 +247,45 @@ def test_orphaned_file_is_removed_when_registry_insert_fails(
     assert response.json() == {"detail": "Document metadata could not be saved."}
     assert document_service.list_documents() == []
     assert not list(document_service.storage.storage_dir.glob("*.txt"))
+
+
+def test_chunk_endpoint_persists_and_replaces_chunks_deterministically(
+    api_client: TestClient,
+):
+    uploaded = api_client.post(
+        "/api/documents/upload",
+        files={"file": ("notes.txt", b"alpha beta gamma delta epsilon zeta", "text/plain")},
+    ).json()
+    endpoint = f"/api/documents/{uploaded['document_id']}"
+
+    first = api_client.post(f"{endpoint}/chunk")
+    second = api_client.post(f"{endpoint}/chunk")
+    listed = api_client.get(f"{endpoint}/chunks")
+
+    assert first.status_code == second.status_code == listed.status_code == 200
+    assert first.json()["chunking_status"] == "completed"
+    assert first.json()["chunks"] == second.json()["chunks"]
+    assert listed.json() == first.json()
+    assert first.json()["total_chunks"] == len(first.json()["chunks"])
+    assert all(chunk["original_filename"] == "notes.txt" for chunk in first.json()["chunks"])
+    assert all(chunk["token_count"] <= 4 for chunk in first.json()["chunks"])
+
+
+def test_chunks_keep_page_ranges_when_chunk_spans_pdf_pages(api_client: TestClient):
+    uploaded = api_client.post(
+        "/api/documents/upload",
+        files={"file": ("report.pdf", make_pdf("one two", "three four five six"), "application/pdf")},
+    ).json()
+
+    response = api_client.post(f"/api/documents/{uploaded['document_id']}/chunk")
+
+    assert response.status_code == 200
+    assert any(
+        chunk["page_start"] == 1 and chunk["page_end"] == 2
+        for chunk in response.json()["chunks"]
+    )
+
+
+def test_chunk_routes_return_not_found_for_missing_document(api_client: TestClient):
+    assert api_client.post("/api/documents/missing/chunk").status_code == 404
+    assert api_client.get("/api/documents/missing/chunks").status_code == 404

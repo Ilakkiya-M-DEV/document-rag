@@ -18,6 +18,8 @@ class Settings:
     document_storage_dir: Path
     document_database_path: Path
     max_upload_size_bytes: int
+    chunk_size_tokens: int
+    chunk_overlap_tokens: int
 
 
 @lru_cache(maxsize=1)
@@ -37,6 +39,15 @@ def get_settings() -> Settings:
     if max_upload_size_mb < 1:
         raise ValueError("MAX_UPLOAD_SIZE_MB must be at least 1.")
 
+    chunk_size_tokens = int(os.getenv("CHUNK_SIZE_TOKENS", "500"))
+    chunk_overlap_tokens = int(os.getenv("CHUNK_OVERLAP_TOKENS", "100"))
+    if chunk_size_tokens < 1:
+        raise ValueError("CHUNK_SIZE_TOKENS must be positive.")
+    if chunk_overlap_tokens < 0 or chunk_overlap_tokens >= chunk_size_tokens:
+        raise ValueError(
+            "CHUNK_OVERLAP_TOKENS must be non-negative and smaller than CHUNK_SIZE_TOKENS."
+        )
+
     return Settings(
         app_title=os.getenv("APP_TITLE", "Document RAG API"),
         app_version=os.getenv("APP_VERSION", "0.1.0"),
@@ -51,6 +62,8 @@ def get_settings() -> Settings:
             BACKEND_DIR / "data" / "documents.sqlite3",
         ),
         max_upload_size_bytes=max_upload_size_mb * 1024 * 1024,
+        chunk_size_tokens=chunk_size_tokens,
+        chunk_overlap_tokens=chunk_overlap_tokens,
     )
 
 
