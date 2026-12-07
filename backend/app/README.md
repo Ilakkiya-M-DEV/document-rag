@@ -18,4 +18,4 @@ The current app depends on FastAPI and Uvicorn. The frontend calls its REST API.
 
 ## Implementation status
 
-`main.py` creates the API, allows local Vite origins through CORS, and implements `GET /api/health`. RAG modules are not implemented.
+`main.py` creates the API, loads settings, configures CORS and JSON logs, and handles unexpected errors. `api/routes/health.py` implements `GET /api/health` using the response schema in `schemas/health.py`. RAG modules are not implemented.

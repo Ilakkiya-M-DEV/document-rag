@@ -13,8 +13,10 @@ uploads/
 models/
 model_cache/
 backend/.pytest_cache/
+backend/pytest-cache-files-*/
 *.sqlite
 *.sqlite3
 *.db
 __pycache__/
 .pytest_cache/
+.uv-cache/
