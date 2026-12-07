@@ -18,4 +18,4 @@ Services use browser APIs such as `fetch` and are called by components or applic
 
 ## Implementation status
 
-`api/apiClient.ts` centralizes JSON HTTP handling, `api/apiConfig.ts` reads the API base URL, and `healthService.ts` validates the health payload. Add endpoint-specific services alongside explicitly requested API features.
+`api/apiClient.ts` centralizes JSON HTTP handling, `api/apiConfig.ts` reads the API base URL, `healthService.ts` validates the health payload, and `documentService.ts` handles upload/list/delete requests. Add endpoint-specific services alongside explicitly requested API features.

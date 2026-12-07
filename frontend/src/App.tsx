@@ -1,4 +1,5 @@
 import ConnectionStatus from './components/ConnectionStatus'
+import DocumentManager from './components/DocumentManager'
 
 export default function App() {
   return (
@@ -17,6 +18,8 @@ export default function App() {
         <p className="hero__copy">Your personal workspace for asking better questions of the documents you trust. The foundation is ready; the rest comes together one step at a time.</p>
         <ConnectionStatus />
       </section>
+
+      <DocumentManager />
 
       <footer className="footer"><span>BUILT FOR CURIOSITY</span><span>LOCAL &amp; PRIVATE <i /></span></footer>
     </main>
