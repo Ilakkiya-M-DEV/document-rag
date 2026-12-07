@@ -4,7 +4,7 @@ Complete the roadmap in order. Each phase brief is the scope boundary and accept
 
 | # | Phase | Status | Brief |
 | --- | --- | --- | --- |
-| 01 | Project Setup and Foundation | In Progress | [Phase 01](01-project-setup-and-foundation/README.md) |
+| 01 | Project Setup and Foundation | Completed | [Phase 01](01-project-setup-and-foundation/README.md) |
 | 02 | Document Ingestion and Extraction | Not Started | [Phase 02](02-document-ingestion-and-extraction/README.md) |
 | 03 | Text Chunking | Not Started | [Phase 03](03-text-chunking/README.md) |
 | 04 | Embedding Generation | Not Started | [Phase 04](04-embedding-generation/README.md) |

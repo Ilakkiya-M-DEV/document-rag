@@ -53,6 +53,10 @@ The frontend owns presentation and browser-side API calls. The backend owns docu
 ├── backend/
 │   ├── AGENTS.md
 │   ├── app/                    # FastAPI application and backend modules
+│   │   ├── api/                # Health route and API router
+│   │   ├── core/               # Environment settings and structured logging
+│   │   └── schemas/            # API response models
+│   ├── tests/                  # Backend API and configuration tests
 │   └── requirements.txt
 ├── docs/
 │   ├── development/            # Coding standards and Git workflow
@@ -94,7 +98,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-The API is at `http://localhost:8000`, with interactive API documentation at `/docs`. `GET /api/health` returns the backend status. The Stage 1 frontend calls this endpoint when it loads.
+The API is at `http://localhost:8000`, with interactive API documentation at `/docs`. `GET /api/health` returns `{"status":"healthy","message":"Document RAG backend is running"}`. Set `APP_TITLE`, `APP_VERSION`, `LOG_LEVEL`, or comma-separated `CORS_ALLOWED_ORIGINS` in the environment to override backend defaults. To run backend tests, install `requirements-dev.txt` and run `pytest` from `backend/`. The frontend calls the health endpoint when it loads.
 
 ## Development workflow
 
@@ -102,4 +106,4 @@ Read [AGENTS.md](AGENTS.md) and the relevant directory instructions before chang
 
 ## Current development status
 
-**Foundation (Phase 01): In Progress.** The React/Vite/TypeScript shell, FastAPI health endpoint, and frontend connection indicator are in place. The frontend production build passed during Stage 1. A live FastAPI check was not run in that environment because Python was unavailable. No document ingestion, chunking, embeddings, vector storage, retrieval, or LLM generation has been implemented. See the [phase tracker](docs/phases/README.md).
+**Foundation (Phase 01): Completed.** The React/Vite/TypeScript shell, reusable API client, health service, accessible connection states, and modular FastAPI health endpoint are implemented. Frontend/backend unit tests, live connected/stopped HTTP integration checks, CORS preflight, headless rendering, and the production build passed. No document ingestion, chunking, embeddings, vector storage, retrieval, or LLM generation has been implemented. See the [phase tracker](docs/phases/README.md).

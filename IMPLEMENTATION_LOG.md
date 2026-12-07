@@ -1,0 +1,52 @@
+# Implementation log
+
+## 2026-12-07 - Phase 01, Task 01: Project Foundation
+
+**Status: Completed**
+
+### Implemented
+
+- Organized the frontend API layer into a shared JSON client, API base URL configuration, and endpoint-specific health service.
+- Added UI/service tests for rendering, loading, connection success, network failure, unsuccessful HTTP status, and malformed health data.
+- Split the FastAPI health endpoint into an API router and a Pydantic response schema.
+- Added environment-driven app metadata, log level, and comma-separated CORS origins.
+- Added JSON structured application logs and a generic exception response that does not expose internal error details.
+- Added backend tests and opt-in live frontend tests for a running and stopped backend.
+
+### API
+
+`GET /api/health` has no request body and returns HTTP 200:
+
+```json
+{
+  "status": "healthy",
+  "message": "Document RAG backend is running"
+}
+```
+
+FastAPI's `/docs` page provides OpenAPI documentation. Local CORS defaults allow `http://localhost:5173` and `http://127.0.0.1:5173`.
+
+### Configuration decisions
+
+- Frontend API base URL: `VITE_API_BASE_URL`, default `http://localhost:8000`.
+- Backend settings: `APP_TITLE`, `APP_VERSION`, `LOG_LEVEL`, and `CORS_ALLOWED_ORIGINS`.
+- Backend settings and JSON logging use the Python standard library rather than adding runtime dependencies.
+- Runtime requirements remain FastAPI and Uvicorn. Test-only dependencies are in `backend/requirements-dev.txt` and frontend development dependencies.
+
+### Verification
+
+- `npm run build`: passed.
+- `npm test`: 8 frontend unit tests passed; two live integration cases are skipped by default.
+- Live frontend health integration with FastAPI running: passed (9 passed, one opposite-mode case skipped).
+- Live frontend health integration with FastAPI stopped: passed (9 passed, one opposite-mode case skipped).
+- Backend `pytest`: 5 tests passed for response body/status, CORS, environment settings, safe exception output, and JSON logging (one upstream TestClient deprecation warning).
+- Live `GET /api/health`: HTTP 200 with the exact expected JSON.
+- CORS preflight from the Vite origin: HTTP 200 with the expected `Access-Control-Allow-Origin` value.
+- Headless Chrome rendered the Connected state; no console errors appeared during the render.
+- `npm audit`: zero vulnerabilities.
+
+### Environment note
+
+Python 3.11.18 was available through the existing `uv`-managed interpreter. Machine application control blocked running the copied virtual-environment interpreter directly, so tests and Uvicorn used that managed interpreter with packages in `backend/.venv/Lib/site-packages`. The documented setup commands remain the standard virtual-environment workflow for a normal Python installation.
+
+No document upload, extraction, chunking, embeddings, vector storage, retrieval, or LLM functionality was added.
