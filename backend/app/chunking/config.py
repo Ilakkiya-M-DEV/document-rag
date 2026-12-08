@@ -3,8 +3,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ChunkingConfig:
-    chunk_size_tokens: int = 500
-    chunk_overlap_tokens: int = 100
+    chunk_size_tokens: int = 200
+    chunk_overlap_tokens: int = 40
 
     def __post_init__(self) -> None:
         if self.chunk_size_tokens <= 0:

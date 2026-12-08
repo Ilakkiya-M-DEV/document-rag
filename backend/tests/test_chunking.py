@@ -12,6 +12,12 @@ def test_short_text_stays_one_chunk():
     assert chunks[0].token_count == count_tokens(chunks[0].text)
 
 
+def test_default_chunk_configuration_is_compatible_safety_margin():
+    config = ChunkingConfig()
+    assert config.chunk_size_tokens == 200
+    assert config.chunk_overlap_tokens == 40
+
+
 def test_empty_and_whitespace_text_produce_no_chunks():
     assert split_text("", ChunkingConfig()) == []
     assert split_text(" \n\t ", ChunkingConfig()) == []

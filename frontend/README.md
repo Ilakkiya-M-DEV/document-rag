@@ -2,7 +2,7 @@
 
 ## Responsibilities
 
-The frontend presents the local Document RAG Assistant and communicates with FastAPI. It checks backend health, provides PDF/TXT upload/list/delete, and lets users generate and inspect a selected document's chunks. Chat and retrieval remain future phases.
+The frontend presents the local Document RAG Assistant and communicates with FastAPI. It checks backend health, provides PDF/TXT upload/list/delete, and lets users generate and inspect chunks and embeddings. Chat and retrieval remain future phases.
 
 ## Stack and folders
 
@@ -12,7 +12,7 @@ The frontend presents the local Document RAG Assistant and communicates with Fas
 - `src/services/api/`: shared HTTP client and API base URL configuration.
 - `src/services/healthService.ts`: typed health-check endpoint.
 - `src/services/documentService.ts`: typed document and chunk API operations.
-- `src/components/DocumentManager.tsx`: document lifecycle and chunk inspection UI.
+- `src/components/DocumentManager.tsx`: document lifecycle, chunk inspection, and embedding preview UI.
 - `src/main.tsx`, `src/style.css`: app entry and global styles.
 
 ## Component organization
@@ -33,4 +33,4 @@ npm test
 npm run preview
 ```
 
-Run these from `frontend/`. The production build runs TypeScript project checks and Vite bundling. `npm test` covers API services, health states, document lifecycle, and chunk inspection. Chunk controls call `POST /api/documents/{id}/chunk` and `GET /api/documents/{id}/chunks`; the UI shows page ranges and approximate token counts.
+Run these from `frontend/`. The production build runs TypeScript project checks and Vite bundling. `npm test` covers API services, health states, document lifecycle, chunk inspection, and embedding generation/preview. Embeddings use `POST /api/documents/{id}/embeddings`; metadata and short vector previews are loaded through the embedding inspection endpoints.

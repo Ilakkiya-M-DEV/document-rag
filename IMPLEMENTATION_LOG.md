@@ -82,3 +82,21 @@ No document upload, extraction, chunking, embeddings, vector storage, retrieval,
 
 - Token count is a documented standard-library approximation (Unicode word runs plus individual punctuation), with defaults of 500 and overlap 100. It adds no package dependency and may differ from the future embedding model tokenizer.
 - Phase 03 remains In Progress pending executable test suites. Windows App Control previously blocked native PyMuPDF and Node/esbuild process startup. Rerun the test suites in a permitted environment.
+
+## 2026-12-08 - Phase 04: Embedding Generation
+
+**Status: Implementation complete; model-backed verification pending.**
+
+### Implemented
+
+- Added a cached Sentence Transformer loader with CPU default support and optional CUDA detection, configurable model/device/batch settings, and actual output-dimension validation.
+- Added model-tokenizer length checks with special tokens and truncation disabled. Over-limit input reports the affected count and percentage and creates no partial or truncated embeddings.
+- Added batched chunk embeddings, traceable metadata, deterministic IDs, and atomically replaced per-document JSON artifacts separate from uploaded files.
+- Added generation/inspection APIs and a frontend view for status, count, model, dimension, associated chunk text, and an eight-number vector preview.
+- Added mocked model, API, storage, truncation, and optional real-model smoke tests.
+
+### Compatibility decision and verification
+
+- The model repository configuration declares a 256-token maximum sequence and 384 hidden size. Runtime code validates both values from the loaded model. Sentence Transformers truncates inputs beyond its configured maximum; this service detects them before encoding.
+- Reduced Phase 03's approximate defaults from 500/100 to 200/40, documented the impact, and added a default-configuration test. Existing documents must be re-chunked. The runtime tokenizer check, not the approximation, decides if a chunk fits.
+- Phase 03 remains In Progress; its full test suite has not run. No local document database or Sentence Transformers/Torch installation exists in this environment, so actual per-document truncation percentage and real model dimension were not measured here. Windows App Control also blocked prior PyMuPDF and esbuild test setup. Re-run backend/frontend suites and the opt-in CPU model smoke test where the runtime and model download are allowed.

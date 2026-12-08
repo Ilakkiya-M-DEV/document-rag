@@ -30,6 +30,45 @@ export interface ChunkListResponse {
   chunks: ChunkMetadata[]
 }
 
+export interface EmbeddingBatchSummary {
+  document_id: string
+  chunks_processed: number
+  embedding_count: number
+  embedding_model: string
+  embedding_dimension: number | null
+  max_seq_length: number | null
+  truncated_chunk_count: number
+  processing_status: 'not_started' | 'completed'
+}
+
+export interface EmbeddingMetadata {
+  embedding_id: string
+  chunk_id: string
+  document_id: string
+  chunk_index: number
+  page_number: number | null
+  page_start: number | null
+  page_end: number | null
+  original_filename: string
+  embedding_model: string
+  embedding_dimension: number
+  max_seq_length: number
+  token_count: number
+  generated_at: string
+}
+
+export interface EmbeddingInspectionResponse {
+  summary: EmbeddingBatchSummary
+  embeddings: EmbeddingMetadata[]
+}
+
+export interface EmbeddingVectorPreview {
+  embedding: EmbeddingMetadata
+  chunk_text: string
+  vector_dimension: number
+  vector_preview: number[]
+}
+
 export async function uploadDocument(file: File): Promise<DocumentMetadata> {
   const formData = new FormData()
   formData.append('file', file)
@@ -51,5 +90,26 @@ export function generateDocumentChunks(documentId: string): Promise<ChunkListRes
 export function getDocumentChunks(documentId: string): Promise<ChunkListResponse> {
   return getJson<ChunkListResponse>(
     `/api/documents/${encodeURIComponent(documentId)}/chunks`,
+  )
+}
+
+export function generateDocumentEmbeddings(documentId: string): Promise<EmbeddingBatchSummary> {
+  return postRequest<EmbeddingBatchSummary>(
+    `/api/documents/${encodeURIComponent(documentId)}/embeddings`,
+  )
+}
+
+export function getDocumentEmbeddings(documentId: string): Promise<EmbeddingInspectionResponse> {
+  return getJson<EmbeddingInspectionResponse>(
+    `/api/documents/${encodeURIComponent(documentId)}/embeddings`,
+  )
+}
+
+export function getEmbeddingPreview(
+  documentId: string,
+  embeddingId: string,
+): Promise<EmbeddingVectorPreview> {
+  return getJson<EmbeddingVectorPreview>(
+    `/api/documents/${encodeURIComponent(documentId)}/embeddings/${encodeURIComponent(embeddingId)}`,
   )
 }

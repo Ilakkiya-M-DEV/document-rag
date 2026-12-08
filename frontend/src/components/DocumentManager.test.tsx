@@ -100,4 +100,41 @@ describe('DocumentManager', () => {
     expect(screen.getByText('Pages 1–2 · 5 tokens')).toBeInTheDocument()
     expect(screen.getByText('Text from both pages.')).toBeInTheDocument()
   })
+
+  it('generates embeddings and previews only a small part of the vector', async () => {
+    const summary = {
+      document_id: 'doc-123', chunks_processed: 1, embedding_count: 1,
+      embedding_model: 'test/model', embedding_dimension: 12,
+      max_seq_length: 256, truncated_chunk_count: 0, processing_status: 'completed',
+    }
+    const metadata = {
+      embedding_id: 'embed-1', chunk_id: 'chunk-1', document_id: 'doc-123',
+      chunk_index: 0, page_number: null, page_start: null, page_end: null,
+      original_filename: 'notes.txt', embedding_model: 'test/model',
+      embedding_dimension: 12, max_seq_length: 256, token_count: 5,
+      generated_at: '2026-12-08T10:00:00+00:00',
+    }
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(mockJsonResponse([record]))
+      .mockResolvedValueOnce(mockJsonResponse(summary))
+      .mockResolvedValueOnce(mockJsonResponse({ summary, embeddings: [metadata] }))
+      .mockResolvedValueOnce(mockJsonResponse({
+        embedding: metadata,
+        chunk_text: 'Associated chunk text.',
+        vector_dimension: 12,
+        vector_preview: [0.123456, -0.5],
+      }))
+    render(<DocumentManager />)
+
+    fireEvent.change(await screen.findByLabelText('Inspect document chunks'), {
+      target: { value: 'doc-123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Generate embeddings' }))
+
+    expect(await screen.findByText(/test\/model · 12 dimensions · 256 max sequence tokens/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Preview vector' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Associated chunk text.')
+    expect(screen.getByRole('status')).toHaveTextContent('first 2: [0.1235, -0.5000]')
+    expect(screen.getByText(/12 values/)).toBeInTheDocument()
+  })
 })

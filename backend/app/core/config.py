@@ -20,6 +20,10 @@ class Settings:
     max_upload_size_bytes: int
     chunk_size_tokens: int
     chunk_overlap_tokens: int
+    embedding_model_name: str
+    embedding_device: str
+    embedding_batch_size: int
+    embedding_storage_dir: Path
 
 
 @lru_cache(maxsize=1)
@@ -39,14 +43,26 @@ def get_settings() -> Settings:
     if max_upload_size_mb < 1:
         raise ValueError("MAX_UPLOAD_SIZE_MB must be at least 1.")
 
-    chunk_size_tokens = int(os.getenv("CHUNK_SIZE_TOKENS", "500"))
-    chunk_overlap_tokens = int(os.getenv("CHUNK_OVERLAP_TOKENS", "100"))
+    chunk_size_tokens = int(os.getenv("CHUNK_SIZE_TOKENS", "200"))
+    chunk_overlap_tokens = int(os.getenv("CHUNK_OVERLAP_TOKENS", "40"))
     if chunk_size_tokens < 1:
         raise ValueError("CHUNK_SIZE_TOKENS must be positive.")
     if chunk_overlap_tokens < 0 or chunk_overlap_tokens >= chunk_size_tokens:
         raise ValueError(
             "CHUNK_OVERLAP_TOKENS must be non-negative and smaller than CHUNK_SIZE_TOKENS."
         )
+
+    embedding_batch_size = int(os.getenv("EMBEDDING_BATCH_SIZE", "32"))
+    if embedding_batch_size < 1:
+        raise ValueError("EMBEDDING_BATCH_SIZE must be positive.")
+    embedding_device = os.getenv("EMBEDDING_DEVICE", "auto").lower()
+    if embedding_device not in {"auto", "cpu", "cuda"}:
+        raise ValueError("EMBEDDING_DEVICE must be auto, cpu, or cuda.")
+    embedding_model_name = os.getenv(
+        "EMBEDDING_MODEL_NAME", "sentence-transformers/all-MiniLM-L6-v2"
+    ).strip()
+    if not embedding_model_name:
+        raise ValueError("EMBEDDING_MODEL_NAME must not be empty.")
 
     return Settings(
         app_title=os.getenv("APP_TITLE", "Document RAG API"),
@@ -64,6 +80,13 @@ def get_settings() -> Settings:
         max_upload_size_bytes=max_upload_size_mb * 1024 * 1024,
         chunk_size_tokens=chunk_size_tokens,
         chunk_overlap_tokens=chunk_overlap_tokens,
+        embedding_model_name=embedding_model_name,
+        embedding_device=embedding_device,
+        embedding_batch_size=embedding_batch_size,
+        embedding_storage_dir=_configured_path(
+            os.getenv("EMBEDDING_STORAGE_DIR"),
+            BACKEND_DIR / "data" / "embeddings",
+        ),
     )
 
 

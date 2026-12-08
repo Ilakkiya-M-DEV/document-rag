@@ -4,6 +4,9 @@ import {
   deleteDocument,
   generateDocumentChunks,
   getDocumentChunks,
+  generateDocumentEmbeddings,
+  getDocumentEmbeddings,
+  getEmbeddingPreview,
   listDocuments,
   uploadDocument,
   type DocumentMetadata,
@@ -22,6 +25,46 @@ const documentRecord: DocumentMetadata = {
 }
 
 describe('documentService', () => {
+  it('generates, lists, and previews embedding artifacts through separate endpoints', async () => {
+    const summary = {
+      document_id: 'doc-123', chunks_processed: 1, embedding_count: 1,
+      embedding_model: 'test/model', embedding_dimension: 12,
+      max_seq_length: 256, truncated_chunk_count: 0, processing_status: 'completed' as const,
+    }
+    const metadata = {
+      embedding_id: 'embed-1', chunk_id: 'chunk-1', document_id: 'doc-123',
+      chunk_index: 0, page_number: 1, page_start: 1, page_end: 1,
+      original_filename: 'source.pdf', embedding_model: 'test/model',
+      embedding_dimension: 12, max_seq_length: 256, token_count: 5,
+      generated_at: '2026-12-08T10:00:00+00:00',
+    }
+    const inspection = { summary, embeddings: [metadata] }
+    const preview = {
+      embedding: metadata,
+      chunk_text: 'Associated chunk text',
+      vector_dimension: 12,
+      vector_preview: [0.1, 0.2],
+    }
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(mockJsonResponse(summary))
+      .mockResolvedValueOnce(mockJsonResponse(inspection))
+      .mockResolvedValueOnce(mockJsonResponse(preview)))
+
+    await expect(generateDocumentEmbeddings('doc/123')).resolves.toEqual(summary)
+    await expect(getDocumentEmbeddings('doc/123')).resolves.toEqual(inspection)
+    await expect(getEmbeddingPreview('doc/123', 'embed/1')).resolves.toEqual(preview)
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/api/documents/doc%2F123/embeddings'),
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(fetch).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('/api/documents/doc%2F123/embeddings/embed%2F1'),
+      expect.objectContaining({ method: undefined }),
+    )
+  })
+
   it('generates and retrieves chunks for the selected document', async () => {
     const response = {
       document_id: 'doc-123',

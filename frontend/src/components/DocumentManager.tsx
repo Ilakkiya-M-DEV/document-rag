@@ -5,7 +5,13 @@ import {
   uploadDocument,
   generateDocumentChunks,
   getDocumentChunks,
+  generateDocumentEmbeddings,
+  getDocumentEmbeddings,
+  getEmbeddingPreview,
   type ChunkListResponse,
+  type EmbeddingBatchSummary,
+  type EmbeddingInspectionResponse,
+  type EmbeddingVectorPreview,
   type DocumentMetadata,
 } from '../services/documentService'
 import { ApiError } from '../services/api/apiClient'
@@ -33,6 +39,10 @@ export default function DocumentManager() {
   const [selectedDocumentId, setSelectedDocumentId] = useState('')
   const [chunkResult, setChunkResult] = useState<ChunkListResponse | null>(null)
   const [isChunking, setIsChunking] = useState(false)
+  const [embeddingSummary, setEmbeddingSummary] = useState<EmbeddingBatchSummary | null>(null)
+  const [embeddingList, setEmbeddingList] = useState<EmbeddingInspectionResponse | null>(null)
+  const [embeddingPreview, setEmbeddingPreview] = useState<EmbeddingVectorPreview | null>(null)
+  const [isEmbedding, setIsEmbedding] = useState(false)
   const [inputKey, setInputKey] = useState(0)
 
   useEffect(() => {
@@ -76,6 +86,9 @@ export default function DocumentManager() {
       setDocuments((current) => [uploaded, ...current])
       setSelectedDocumentId(uploaded.document_id)
       setChunkResult(null)
+      setEmbeddingSummary(null)
+      setEmbeddingList(null)
+      setEmbeddingPreview(null)
       setNotice(`Uploaded ${uploaded.original_filename}.`)
       setSelectedFile(null)
       setInputKey((current) => current + 1)
@@ -98,6 +111,9 @@ export default function DocumentManager() {
       if (selectedDocumentId === document.document_id) {
         setSelectedDocumentId('')
         setChunkResult(null)
+        setEmbeddingSummary(null)
+        setEmbeddingList(null)
+        setEmbeddingPreview(null)
       }
       setNotice(`Deleted ${document.original_filename}.`)
     } catch (requestError: unknown) {
@@ -117,11 +133,52 @@ export default function DocumentManager() {
         ? await generateDocumentChunks(selectedDocumentId)
         : await getDocumentChunks(selectedDocumentId)
       setChunkResult(result)
+      if (action === 'generate') {
+        setEmbeddingSummary(null)
+        setEmbeddingList(null)
+        setEmbeddingPreview(null)
+      }
     } catch (requestError: unknown) {
       setChunkResult(null)
       setError(describeError(requestError, action === 'generate' ? 'Chunk generation' : 'Chunk inspection'))
     } finally {
       setIsChunking(false)
+    }
+  }
+
+  async function handleEmbeddingAction(action: 'generate' | 'inspect') {
+    if (!selectedDocumentId) return
+    setIsEmbedding(true)
+    setError(null)
+    setNotice(null)
+    setEmbeddingPreview(null)
+    try {
+      if (action === 'generate') {
+        setEmbeddingSummary(await generateDocumentEmbeddings(selectedDocumentId))
+      }
+      const result = await getDocumentEmbeddings(selectedDocumentId)
+      setEmbeddingSummary(result.summary)
+      setEmbeddingList(result)
+    } catch (requestError: unknown) {
+      setEmbeddingSummary(null)
+      setEmbeddingList(null)
+      setError(describeError(
+        requestError,
+        action === 'generate' ? 'Embedding generation' : 'Embedding inspection',
+      ))
+    } finally {
+      setIsEmbedding(false)
+    }
+  }
+
+  async function handleEmbeddingPreview(embeddingId: string) {
+    if (!selectedDocumentId) return
+    setError(null)
+    try {
+      setEmbeddingPreview(await getEmbeddingPreview(selectedDocumentId, embeddingId))
+    } catch (requestError: unknown) {
+      setEmbeddingPreview(null)
+      setError(describeError(requestError, 'Embedding preview'))
     }
   }
 
@@ -178,7 +235,7 @@ export default function DocumentManager() {
                 className="document-row__delete"
                 type="button"
                 onClick={() => void handleDelete(document)}
-                disabled={deletingId !== null || isUploading}
+                disabled={deletingId !== null || isUploading || isEmbedding || isChunking}
                 aria-label={`Delete ${document.original_filename}`}
               >
                 {deletingId === document.document_id ? 'Deleting...' : 'Delete'}
@@ -197,9 +254,12 @@ export default function DocumentManager() {
             onChange={(event) => {
               setSelectedDocumentId(event.currentTarget.value)
               setChunkResult(null)
+              setEmbeddingSummary(null)
+              setEmbeddingList(null)
+              setEmbeddingPreview(null)
               setError(null)
             }}
-            disabled={isChunking}
+            disabled={isChunking || isEmbedding}
           >
             <option value="">Select a document</option>
             {documents.map((document) => (
@@ -209,10 +269,10 @@ export default function DocumentManager() {
             ))}
           </select>
           <div className="chunk-controls__actions">
-            <button type="button" disabled={!selectedDocumentId || isChunking} onClick={() => void handleChunkAction('generate')}>
+            <button type="button" disabled={!selectedDocumentId || isChunking || isEmbedding} onClick={() => void handleChunkAction('generate')}>
               {isChunking ? 'Processing...' : 'Generate chunks'}
             </button>
-            <button type="button" disabled={!selectedDocumentId || isChunking} onClick={() => void handleChunkAction('inspect')}>
+            <button type="button" disabled={!selectedDocumentId || isChunking || isEmbedding} onClick={() => void handleChunkAction('inspect')}>
               Inspect saved chunks
             </button>
           </div>
@@ -245,6 +305,49 @@ export default function DocumentManager() {
                 </li>
               ))}
             </ol>
+          )}
+        </section>
+      )}
+
+      {documents.length > 0 && selectedDocumentId && (
+        <div className="embedding-controls">
+          <h3>Embedding inspection</h3>
+          <div className="chunk-controls__actions">
+            <button type="button" disabled={isEmbedding || isChunking} onClick={() => void handleEmbeddingAction('generate')}>
+              {isEmbedding ? 'Generating...' : 'Generate embeddings'}
+            </button>
+            <button type="button" disabled={isEmbedding || isChunking} onClick={() => void handleEmbeddingAction('inspect')}>
+              Inspect saved embeddings
+            </button>
+          </div>
+        </div>
+      )}
+
+      {embeddingSummary && (
+        <section className="embedding-results" aria-labelledby="embeddings-title" aria-live="polite">
+          <h3 id="embeddings-title">Embeddings <span>{embeddingSummary.embedding_count}</span></h3>
+          <p className="embedding-summary">
+            {embeddingSummary.processing_status} · {embeddingSummary.chunks_processed} chunks · {embeddingSummary.embedding_model}
+            {embeddingSummary.embedding_dimension !== null && ` · ${embeddingSummary.embedding_dimension} dimensions`}
+            {embeddingSummary.max_seq_length !== null && ` · ${embeddingSummary.max_seq_length} max sequence tokens`}
+          </p>
+          {embeddingList && embeddingList.embeddings.length > 0 && (
+            <ul className="embedding-list" aria-label="Generated embeddings">
+              {embeddingList.embeddings.map((embedding) => (
+                <li key={embedding.embedding_id}>
+                  <span>Chunk {embedding.chunk_index + 1} · {embedding.original_filename}</span>
+                  <button type="button" onClick={() => void handleEmbeddingPreview(embedding.embedding_id)}>
+                    Preview vector
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {embeddingPreview && (
+            <p className="vector-preview" role="status">
+              Chunk {embeddingPreview.embedding.chunk_index + 1}: {embeddingPreview.chunk_text}
+              <br />{embeddingPreview.vector_dimension} values · first {embeddingPreview.vector_preview.length}: [{embeddingPreview.vector_preview.map((value) => value.toFixed(4)).join(', ')}]
+            </p>
           )}
         </section>
       )}

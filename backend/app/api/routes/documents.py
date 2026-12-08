@@ -2,10 +2,15 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Response, UploadFile, status
 
-from app.api.dependencies import get_chunking_service, get_document_service
+from app.api.dependencies import (
+    get_chunking_service,
+    get_document_service,
+    get_embedding_artifact_store,
+)
 from app.api.schemas.chunks import ChunkListResponse, ChunkMetadata
 from app.api.schemas.documents import DocumentMetadata
 from app.chunking.service import ChunkingService
+from app.embeddings.storage import LocalEmbeddingArtifactStore
 from app.services.document_service import DocumentService
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -56,7 +61,12 @@ def get_document(
 def delete_document(
     document_id: str,
     service: Annotated[DocumentService, Depends(get_document_service)],
+    artifacts: Annotated[
+        LocalEmbeddingArtifactStore, Depends(get_embedding_artifact_store)
+    ],
 ) -> Response:
+    service.get_document(document_id)
+    artifacts.delete(document_id)
     service.delete_document(document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -69,8 +79,12 @@ def delete_document(
 def chunk_document(
     document_id: str,
     service: Annotated[ChunkingService, Depends(get_chunking_service)],
+    artifacts: Annotated[
+        LocalEmbeddingArtifactStore, Depends(get_embedding_artifact_store)
+    ],
 ) -> ChunkListResponse:
     chunks = service.chunk_document(document_id)
+    artifacts.delete(document_id)
     return ChunkListResponse(
         document_id=document_id,
         chunking_status="completed",

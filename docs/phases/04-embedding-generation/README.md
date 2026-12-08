@@ -2,7 +2,7 @@
 
 ## 1. Objective
 
-Convert text chunks and user questions into vectors using Sentence Transformers and the initial `all-MiniLM-L6-v2` model.
+Convert persisted document chunks into dense numerical vectors using Sentence Transformers and the initial `all-MiniLM-L6-v2` model. User-query embeddings are deferred until retrieval is approved.
 
 ## 2. Problem being solved
 
@@ -14,39 +14,43 @@ Dense embeddings, vector dimensions, model loading, inference, normalization, ba
 
 ## 4. Implementation requirements
 
-Keep model selection/configuration centralized and explicit. Create a focused embedding service for chunks and queries, validate dimensions and empty input, and avoid reloading the model for each request. Do not store vectors in this phase.
+Keep model selection/configuration centralized and explicit. Create a focused embedding service for chunks, validate dimensions and empty input, and avoid reloading the model for each request. Persist generated vector artifacts locally in a documented replaceable format; do not add a vector database.
 
 ## 5. Expected input and output
 
-Input: one or more nonempty strings. Output: corresponding finite numeric vectors of a consistent model-defined dimension, maintaining input order.
+Input: ordered extracted chunks with source metadata. Output: one finite numeric vector per chunk with the original chunk/document/page relationship retained.
 
 ## 6. Components involved
 
-Backend embedding module, model configuration, chunk/query call sites, and isolated service tests.
+Backend embedding module, model configuration, chunk-generation API, local artifact store, embedding inspection APIs, and minimal frontend preview.
 
 ## 7. Dependencies
 
-Sentence Transformers and its required ML runtime; initial model `all-MiniLM-L6-v2`. Document first-run local model download and hardware expectations.
+Sentence Transformers and its PyTorch runtime; initial model `sentence-transformers/all-MiniLM-L6-v2`. First run downloads model files to the user cache. CPU execution is supported; CUDA is detected when available.
 
 ## 8. Testing strategy
 
-Unit-test input validation and batching with a stubbed model. Add a small opt-in local model smoke check for shape, finite values, and stable correspondence; do not make routine tests download the model.
+Unit-test input validation, batching, metadata, failures, persistence, and truncation protection with a stubbed model. Keep the local model smoke check opt-in; routine tests must not download the model.
 
 ## 9. Acceptance criteria
 
-Configured model produces one valid, consistent vector per input; model lifecycle is managed once; runtime/model errors are clear; no vector persistence or retrieval is added.
+Configured model produces one valid, consistent vector per chunk; model lifecycle is reused; over-limit chunks are detected before `encode()` and never silently truncated; artifacts persist outside source documents; no vector database or retrieval is added.
 
 ## 10. Completion checklist
 
-- [ ] Model config and lifecycle documented.
-- [ ] Chunk and query embedding paths implemented.
-- [ ] Deterministic stub tests and optional smoke check pass.
-- [ ] Model cache/resource instructions documented.
+- [x] Model config and lifecycle documented.
+- [x] Chunk embedding path implemented; query embedding deferred to retrieval scope.
+- [ ] Deterministic stub and API tests pass; optional real-model smoke test remains environment-dependent.
+- [x] Model cache/resource instructions documented.
 
 ## 11. Status
 
-**Not Started**
+**In Progress — implementation complete; model-backed verification pending**
 
 ## 12. Implementation notes and decisions
 
-Use the same model and preprocessing for document chunks and questions. Changing models later requires re-embedding stored content.
+The model repository config declares `max_seq_length: 256` and hidden size 384 ([sequence config](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/main/sentence_bert_config.json), [model config](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/blob/main/config.json)). Sentence Transformers documents that inputs beyond `max_seq_length` are truncated ([embedding computation](https://www.sbert.net/docs/sentence_transformer/usage/computing_embeddings.html)). The service reads `model.max_seq_length` and `get_sentence_embedding_dimension()` at runtime instead of relying on config assumptions. It measures each chunk with the loaded tokenizer, special tokens enabled and truncation disabled; any over-limit chunks cause the whole request to fail with count and percentage before inference.
+
+Phase 03's approximate default changed from 500/100 to 200/40 to provide subword/special-token headroom. This is not a guarantee because its word/punctuation approximation differs from the model tokenizer. Existing documents need re-chunking to adopt the new default. Runtime validation remains authoritative. A re-chunk removes prior embeddings for that document.
+
+The current environment has no Sentence Transformers, Transformers, or Torch installed, and has no local document database to inspect. Thus no real chunk truncation percentage or model runtime result is available here. The tests use a deterministic fake model, with a separate opt-in real-model smoke test. See [embedding architecture](../../architecture/embedding-generation.md).

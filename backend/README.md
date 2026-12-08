@@ -2,7 +2,7 @@
 
 ## Responsibilities
 
-The backend exposes the REST API. It accepts PDF and UTF-8 TXT documents, extracts text, and keeps originals and extracted page text locally. It can also generate inspectable chunks. Embeddings, vector storage, retrieval, and chat remain later phases.
+The backend exposes the REST API. It accepts PDF and UTF-8 TXT documents, extracts text, generates inspectable chunks, and creates Sentence Transformer embeddings. Vector database storage, retrieval, and chat remain later phases.
 
 ## Stack and folders
 
@@ -14,6 +14,7 @@ The backend exposes the REST API. It accepts PDF and UTF-8 TXT documents, extrac
 - `app/ingestion/`: upload staging, validation, extraction, normalization, and local storage.
 - `app/services/document_service.py`: document lifecycle orchestration.
 - `app/chunking/`: token approximation, boundary-aware splitting, chunk metadata, and SQLite persistence. See [chunking module](app/chunking/README.md).
+- `app/embeddings/`: model lifecycle, tokenizer-limit checks, batch encoding, metadata, and atomic JSON artifact storage.
 - `app/schemas/`: validated response models.
 - `requirements.txt`: runtime dependencies; `requirements-dev.txt`: test dependencies.
 
@@ -39,6 +40,8 @@ Chunk response example:
 
 Missing documents return 404; no extracted text returns 400. PDF text preserves one-based page ranges; TXT has null page references. Scanned PDFs are not OCR processed. Client errors use `{"detail":"..."}` without local paths or document content.
 
+`POST /api/documents/{document_id}/embeddings` generates vectors for saved chunks and returns a summary. `GET /api/documents/{document_id}/embeddings` returns the summary and metadata without vectors. `GET /api/documents/{document_id}/embeddings/{embedding_id}` returns the associated chunk text and metadata with an eight-value vector preview. If chunks exceed the model's actual tokenizer limit, generation returns `422` with the over-limit count and does not save partial or truncated vectors. Re-chunking invalidates prior embedding artifacts.
+
 Expected response (`200 OK`):
 
 ```json
@@ -50,7 +53,7 @@ Expected response (`200 OK`):
 
 ## Configuration
 
-Settings are read from `APP_TITLE`, `APP_VERSION`, `LOG_LEVEL`, `CORS_ALLOWED_ORIGINS`, `DOCUMENT_STORAGE_DIR`, `DOCUMENT_DATABASE_PATH`, `MAX_UPLOAD_SIZE_MB`, `CHUNK_SIZE_TOKENS`, and `CHUNK_OVERLAP_TOKENS`. Upload limit defaults to 10 MiB; chunking defaults to 500 approximate tokens with 100 overlap tokens. Relative storage paths resolve beneath `backend/`. Originals, extracted text, and generated chunks persist locally in files and SQLite; logs omit document content. Never commit `.env` files or document/model data.
+Settings are read from `APP_TITLE`, `APP_VERSION`, `LOG_LEVEL`, `CORS_ALLOWED_ORIGINS`, `DOCUMENT_STORAGE_DIR`, `DOCUMENT_DATABASE_PATH`, `MAX_UPLOAD_SIZE_MB`, `CHUNK_SIZE_TOKENS`, `CHUNK_OVERLAP_TOKENS`, `EMBEDDING_MODEL_NAME`, `EMBEDDING_DEVICE`, `EMBEDDING_BATCH_SIZE`, and `EMBEDDING_STORAGE_DIR`. Upload limit defaults to 10 MiB; chunking defaults to 200 approximate tokens with 40 overlap tokens. The default model is `sentence-transformers/all-MiniLM-L6-v2`, device selection is `auto` (CUDA if detected, otherwise CPU), batch size is 32, and artifacts are separate atomic JSON files under `backend/data/embeddings/`. Installing `requirements.txt` installs Sentence Transformers and its PyTorch runtime; the first embedding request downloads model files into the normal Hugging Face cache and therefore requires network access. Relative paths resolve beneath `backend/`. Originals, extracted text, chunks, and artifacts persist locally; logs omit document content. Never commit `.env` files or generated model/document data.
 
 ## Commands
 
