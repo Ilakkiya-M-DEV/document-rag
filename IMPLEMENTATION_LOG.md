@@ -100,3 +100,63 @@ No document upload, extraction, chunking, embeddings, vector storage, retrieval,
 - The model repository configuration declares a 256-token maximum sequence and 384 hidden size. Runtime code validates both values from the loaded model. Sentence Transformers truncates inputs beyond its configured maximum; this service detects them before encoding.
 - Reduced Phase 03's approximate defaults from 500/100 to 200/40, documented the impact, and added a default-configuration test. Existing documents must be re-chunked. The runtime tokenizer check, not the approximation, decides if a chunk fits.
 - Phase 03 remains In Progress; its full test suite has not run. No local document database or Sentence Transformers/Torch installation exists in this environment, so actual per-document truncation percentage and real model dimension were not measured here. Windows App Control also blocked prior PyMuPDF and esbuild test setup. Re-run backend/frontend suites and the opt-in CPU model smoke test where the runtime and model download are allowed.
+
+## 2026-12-08 - Phase 04.1: Embedding Verification and Hardening
+
+**Status: Implementation complete; runtime and suite verification blocked on this host.**
+
+### Implemented
+
+- Pinned the default Sentence Transformers model to a 40-character Hugging Face commit SHA. Model revision and installed Sentence Transformers/Transformers/PyTorch versions now appear in embedding metadata and deterministic embedding IDs.
+- Added a CPU verification command and strengthened the opt-in real-model smoke test to inspect tokenizer, sequence limit, dimension, pooling/normalization modules, vector finiteness/norm, repeated output, and over-limit rejection.
+- Added an `EmbeddingArtifactStore` protocol, format-v2 JSON writes, format-v1 compatibility reads, vector-record validation, stale-chunk detection, regeneration recovery, atomic-replace failure coverage, and a document-delete compensating restore.
+- Documented the planned Vercel, separately hosted FastAPI, PostgreSQL, ChromaDB, object storage, and local/hosted inference architecture without deploying or migrating any service.
+
+### Verification and limitations
+
+- The local backend virtual environment does not contain Sentence Transformers, Transformers, or Torch. The actual model verification command has not produced runtime results; no model dimension, tokenizer, normalization, norm, or inference pass is claimed.
+- Windows App Control blocks the backend Python executable and Node/esbuild startup in this workspace. Backend unit/API tests and frontend test/build could not be executed here. Run the documented verification commands on a permitted machine.
+- Phase 04 and Phase 04.1 remain In Progress until deterministic suites and real CPU model verification succeed. Phase 05 is tracked separately as In Progress.
+
+## 2026-12-08 - Phase 05: ChromaDB Vector Storage
+
+**Status: Implementation added; verification pending on this host.**
+
+### Implemented
+
+- Pinned `chromadb==1.5.9` and added environment settings for local persistence directory, collection prefix, and cosine/l2/ip distance metric.
+- Added a `VectorStore` protocol and a persistent Chroma adapter using a single cached `PersistentClient`. Collections use deterministic provenance hashes and validate model name, revision, dimension, runtime library versions, and configured index metric.
+- Connected embedding generation and inspection to Chroma with explicit external vectors, scalar metadata, no chunk-text copies, document-scoped upsert/reconciliation, inspection previews, deletion, counts, and collection statistics.
+- Added per-document legacy JSON migration with strict provenance and chunk validation, import/skip/failure reports, and source artifact retention.
+- Updated document delete and re-chunk lifecycle handling, frontend storage inspection/migration reporting, phase documentation, and the phase tracker. No similarity search, query embedding, chat, or LLM behavior was added.
+
+### Verification and limitations
+
+- Deterministic fake-vector adapter, migration, API, and UI tests were added or updated. The real Chroma persistence test uses a temporary directory and does not require Sentence Transformers inference.
+- `frontend`: `npx tsc -b --pretty false` passed (exit 0). `npm test` failed during Vitest/Vite configuration startup with `Error: spawn EPERM` from esbuild; tests did not execute. `npm run build` failed at Vite configuration startup with the same `spawn EPERM` restriction; TypeScript compilation in that script completed first.
+- `backend`: `.venv\\Scripts\\python.exe -m pytest -q tests/test_vector_store.py tests/test_embeddings.py tests/test_embeddings_api.py` did not start because Windows Application Control blocked `backend/.venv/Scripts/python.exe`. The backend suites, including the real Chroma persistence test, were not executed; Chroma installation/runtime availability is therefore unverified.
+- `git diff --check` passed (exit 0). No lint script is configured in the frontend package. Real Sentence Transformers model verification remains unverified as recorded under Phase 04.1.
+- Phase 04.1 real model verification remains unverified. Phase 06 remains Not Started.
+
+## 2026-12-09 - Phase 06: Semantic Retrieval and Similarity Search
+
+**Status: Implementation added; runtime suite verification remains environment-blocked.**
+
+### Implemented
+
+- Added query embedding to the existing `EmbeddingService`; it uses the cached pinned model, the same tokenizer and device settings, disables truncation/normalization, and validates model sequence length, vector dimension, and finite output.
+- Extended the `VectorStore` protocol and Chroma adapter with document embedding-space discovery and explicit-vector nearest-neighbor search. Searches use the document metadata filter, the identity-matched collection, its stored distance metric, and Chroma's ranked raw distances.
+- Added `POST /api/documents/{document_id}/search` with whitespace/length/top-K validation, missing document/chunk/vector handling, exact model/revision/dimension/library compatibility checks, and safe storage/model errors.
+- Resolved returned chunk IDs against SQLite and returned source text, filename, chunk index/page metadata, vector ID, raw distance, and stale-reference count without copying text into Chroma.
+- Added a document selector, query form, top-K control, loading/error/empty/result states, and ranked source passage cards to the frontend.
+- Added deterministic adapter/service/API/frontend tests and a synthetic cosine ranking fixture with a standard-library evaluator. No answer generation, Ollama, reranking, or hybrid retrieval was introduced.
+
+### Verification and limitations
+
+- Passed: `npx tsc -b --pretty false` (exit 0).
+- Passed: CPython 3.11.18 AST syntax parse for 69 Python files (no application modules executed).
+- Passed: `python -m scripts.evaluate_retrieval_fixture` using the approved base CPython. Three synthetic cases returned the recorded IDs; mean Precision@K was 0.8333 and mean Recall@K was 1.0. These hand-authored vectors do not measure the actual embedding model's retrieval quality.
+- Blocked: `backend/.venv/Scripts/python.exe -m pytest -q tests/test_embeddings.py tests/test_vector_store.py tests/test_retrieval.py tests/test_embeddings_api.py` by Windows Application Control. The approved base CPython has no `pytest`; dependencies were not installed into it. The temporary persistent Chroma integration test and API/service tests therefore did not run.
+- Blocked: `npm test` and `npm run build` at Vite/esbuild config startup with `spawn EPERM`; test cases and bundling did not execute. The standalone TypeScript project check did pass. No frontend lint script is configured.
+- Phase 04.1 real Sentence Transformers inference remains unverified. No production Chroma query/persistence behavior is claimed as runtime-tested in this environment.
+- Phase 06 is In Progress pending backend/frontend runtime suite execution and the persistent Chroma integration test on a permitted, dependency-complete environment. Phase 07 remains Not Started.

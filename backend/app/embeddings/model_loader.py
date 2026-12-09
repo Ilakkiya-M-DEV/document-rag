@@ -28,18 +28,20 @@ def resolve_device(preference: str) -> str:
         return "cpu"
 
 
-def load_sentence_model(model_name: str, device_preference: str) -> SentenceModel:
+def load_sentence_model(
+    model_name: str, revision: str, device_preference: str
+) -> SentenceModel:
     device = resolve_device(device_preference)
     with _MODEL_LOAD_LOCK:
-        return _load_cached_model(model_name, device)
+        return _load_cached_model(model_name, revision, device)
 
 
 @lru_cache(maxsize=4)
-def _load_cached_model(model_name: str, device: str) -> SentenceModel:
+def _load_cached_model(model_name: str, revision: str, device: str) -> SentenceModel:
     try:
         from sentence_transformers import SentenceTransformer
 
-        return SentenceTransformer(model_name, device=device)
+        return SentenceTransformer(model_name, revision=revision, device=device)
     except Exception as error:
         logger.error(
             "embedding_model_initialization_failed",

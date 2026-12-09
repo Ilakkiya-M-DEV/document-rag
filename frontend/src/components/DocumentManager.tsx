@@ -8,13 +8,16 @@ import {
   generateDocumentEmbeddings,
   getDocumentEmbeddings,
   getEmbeddingPreview,
+  migrateDocumentEmbeddings,
   type ChunkListResponse,
   type EmbeddingBatchSummary,
   type EmbeddingInspectionResponse,
   type EmbeddingVectorPreview,
+  type EmbeddingMigrationReport,
   type DocumentMetadata,
 } from '../services/documentService'
 import { ApiError } from '../services/api/apiClient'
+import SemanticSearchPanel from './SemanticSearchPanel'
 
 function describeError(error: unknown, action: string): string {
   if (error instanceof ApiError) return error.message
@@ -43,6 +46,8 @@ export default function DocumentManager() {
   const [embeddingList, setEmbeddingList] = useState<EmbeddingInspectionResponse | null>(null)
   const [embeddingPreview, setEmbeddingPreview] = useState<EmbeddingVectorPreview | null>(null)
   const [isEmbedding, setIsEmbedding] = useState(false)
+  const [isMigrating, setIsMigrating] = useState(false)
+  const [migrationReport, setMigrationReport] = useState<EmbeddingMigrationReport | null>(null)
   const [inputKey, setInputKey] = useState(0)
 
   useEffect(() => {
@@ -89,6 +94,7 @@ export default function DocumentManager() {
       setEmbeddingSummary(null)
       setEmbeddingList(null)
       setEmbeddingPreview(null)
+      setMigrationReport(null)
       setNotice(`Uploaded ${uploaded.original_filename}.`)
       setSelectedFile(null)
       setInputKey((current) => current + 1)
@@ -114,6 +120,7 @@ export default function DocumentManager() {
         setEmbeddingSummary(null)
         setEmbeddingList(null)
         setEmbeddingPreview(null)
+        setMigrationReport(null)
       }
       setNotice(`Deleted ${document.original_filename}.`)
     } catch (requestError: unknown) {
@@ -159,6 +166,7 @@ export default function DocumentManager() {
       const result = await getDocumentEmbeddings(selectedDocumentId)
       setEmbeddingSummary(result.summary)
       setEmbeddingList(result)
+      setMigrationReport(null)
     } catch (requestError: unknown) {
       setEmbeddingSummary(null)
       setEmbeddingList(null)
@@ -168,6 +176,23 @@ export default function DocumentManager() {
       ))
     } finally {
       setIsEmbedding(false)
+    }
+  }
+
+  async function handleMigration() {
+    if (!selectedDocumentId) return
+    setIsMigrating(true)
+    setError(null)
+    try {
+      const report = await migrateDocumentEmbeddings(selectedDocumentId)
+      const inspection = await getDocumentEmbeddings(selectedDocumentId)
+      setMigrationReport(report)
+      setEmbeddingSummary(inspection.summary)
+      setEmbeddingList(inspection)
+    } catch (requestError: unknown) {
+      setError(describeError(requestError, 'Embedding migration'))
+    } finally {
+      setIsMigrating(false)
     }
   }
 
@@ -183,6 +208,7 @@ export default function DocumentManager() {
   }
 
   return (
+    <>
     <section className="documents-panel" aria-labelledby="documents-title">
       <div className="documents-panel__heading">
         <div>
@@ -235,7 +261,7 @@ export default function DocumentManager() {
                 className="document-row__delete"
                 type="button"
                 onClick={() => void handleDelete(document)}
-                disabled={deletingId !== null || isUploading || isEmbedding || isChunking}
+                disabled={deletingId !== null || isUploading || isEmbedding || isChunking || isMigrating}
                 aria-label={`Delete ${document.original_filename}`}
               >
                 {deletingId === document.document_id ? 'Deleting...' : 'Delete'}
@@ -257,9 +283,10 @@ export default function DocumentManager() {
               setEmbeddingSummary(null)
               setEmbeddingList(null)
               setEmbeddingPreview(null)
+              setMigrationReport(null)
               setError(null)
             }}
-            disabled={isChunking || isEmbedding}
+            disabled={isChunking || isEmbedding || isMigrating}
           >
             <option value="">Select a document</option>
             {documents.map((document) => (
@@ -269,10 +296,10 @@ export default function DocumentManager() {
             ))}
           </select>
           <div className="chunk-controls__actions">
-            <button type="button" disabled={!selectedDocumentId || isChunking || isEmbedding} onClick={() => void handleChunkAction('generate')}>
+            <button type="button" disabled={!selectedDocumentId || isChunking || isEmbedding || isMigrating} onClick={() => void handleChunkAction('generate')}>
               {isChunking ? 'Processing...' : 'Generate chunks'}
             </button>
-            <button type="button" disabled={!selectedDocumentId || isChunking || isEmbedding} onClick={() => void handleChunkAction('inspect')}>
+            <button type="button" disabled={!selectedDocumentId || isChunking || isEmbedding || isMigrating} onClick={() => void handleChunkAction('inspect')}>
               Inspect saved chunks
             </button>
           </div>
@@ -313,10 +340,10 @@ export default function DocumentManager() {
         <div className="embedding-controls">
           <h3>Embedding inspection</h3>
           <div className="chunk-controls__actions">
-            <button type="button" disabled={isEmbedding || isChunking} onClick={() => void handleEmbeddingAction('generate')}>
+            <button type="button" disabled={isEmbedding || isChunking || isMigrating} onClick={() => void handleEmbeddingAction('generate')}>
               {isEmbedding ? 'Generating...' : 'Generate embeddings'}
             </button>
-            <button type="button" disabled={isEmbedding || isChunking} onClick={() => void handleEmbeddingAction('inspect')}>
+            <button type="button" disabled={isEmbedding || isChunking || isMigrating} onClick={() => void handleEmbeddingAction('inspect')}>
               Inspect saved embeddings
             </button>
           </div>
@@ -327,10 +354,25 @@ export default function DocumentManager() {
         <section className="embedding-results" aria-labelledby="embeddings-title" aria-live="polite">
           <h3 id="embeddings-title">Embeddings <span>{embeddingSummary.embedding_count}</span></h3>
           <p className="embedding-summary">
-            {embeddingSummary.processing_status} · {embeddingSummary.chunks_processed} chunks · {embeddingSummary.embedding_model}
+            {embeddingSummary.processing_status} · {embeddingSummary.chunks_processed} chunks · {embeddingSummary.embedding_model}@{embeddingSummary.model_revision.slice(0, 12)}
             {embeddingSummary.embedding_dimension !== null && ` · ${embeddingSummary.embedding_dimension} dimensions`}
             {embeddingSummary.max_seq_length !== null && ` · ${embeddingSummary.max_seq_length} max sequence tokens`}
+            {embeddingSummary.sentence_transformers_version && ` · sentence-transformers ${embeddingSummary.sentence_transformers_version}`}
+            {embeddingSummary.transformers_version && ` · transformers ${embeddingSummary.transformers_version}`}
+            {embeddingSummary.torch_version && ` · torch ${embeddingSummary.torch_version}`}
           </p>
+          <p className="embedding-summary" data-testid="vector-storage-summary">
+            Vector storage: {embeddingSummary.vector_storage_status} · {embeddingSummary.stored_embedding_count} records for this document · {embeddingSummary.collection_record_count} in collection · {embeddingSummary.distance_metric}
+            {embeddingSummary.collection_name && ` · ${embeddingSummary.collection_name}`}
+          </p>
+          <button type="button" disabled={isMigrating || isEmbedding || isChunking} onClick={() => void handleMigration()}>
+            {isMigrating ? 'Importing legacy vectors...' : 'Import legacy JSON embeddings'}
+          </button>
+          {migrationReport && (
+            <p role="status" data-testid="migration-report">
+              Migration: {migrationReport.imported_count} imported, {migrationReport.skipped_count} skipped, {migrationReport.failed_count} failed.
+            </p>
+          )}
           {embeddingList && embeddingList.embeddings.length > 0 && (
             <ul className="embedding-list" aria-label="Generated embeddings">
               {embeddingList.embeddings.map((embedding) => (
@@ -352,5 +394,10 @@ export default function DocumentManager() {
         </section>
       )}
     </section>
+    <SemanticSearchPanel
+      documents={documents}
+      disabled={isLoading || isUploading || deletingId !== null || isChunking || isEmbedding || isMigrating}
+    />
+    </>
   )
 }

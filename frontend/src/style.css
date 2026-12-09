@@ -65,4 +65,26 @@ h1 em { color: #788966; font-family: Georgia, serif; font-weight: 400; letter-sp
 .embedding-list button { flex: 0 0 auto; padding: 6px 8px; border: 1px solid #dedfd8; border-radius: 5px; background: #f5f5f2; color: #60744b; font: inherit; cursor: pointer; }
 .embedding-list button:focus-visible, .chunk-controls__actions button:focus-visible { outline: 2px solid #788966; outline-offset: 2px; }
 .vector-preview { padding: 10px; border-radius: 5px; background: #f1f2ec; color: #55584f; font-family: Consolas, monospace; font-size: 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.retrieval-panel { width: min(100%, 650px); margin: -46px auto 80px; padding: 26px; border: 1px solid #dedfd8; border-radius: 10px; background: #fafaf8; }
+.retrieval-panel .documents-panel__heading { margin-bottom: 18px; }
+.retrieval-form { display: grid; gap: 9px; }
+.retrieval-form > label, .retrieval-form__controls label { font-size: 12px; font-weight: 600; }
+.retrieval-form select, .retrieval-form textarea, .retrieval-form input { width: 100%; padding: 10px; border: 1px solid #d9dad2; border-radius: 6px; background: #fff; color: #55584f; font: inherit; font-size: 12px; }
+.retrieval-form textarea { resize: vertical; line-height: 1.55; }
+.retrieval-form__controls { display: flex; align-items: center; gap: 10px; margin-top: 3px; }
+.retrieval-form__controls input { width: 78px; }
+.retrieval-form__controls button { margin-left: auto; padding: 10px 14px; border: 0; border-radius: 6px; background: #657650; color: #fff; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.retrieval-form__controls button:disabled { cursor: wait; opacity: .6; }
+.retrieval-form select:focus-visible, .retrieval-form textarea:focus-visible, .retrieval-form input:focus-visible, .retrieval-form__controls button:focus-visible { outline: 2px solid #788966; outline-offset: 2px; }
+.retrieval-results { padding-top: 18px; border-top: 1px solid #e7e7e1; }
+.retrieval-results h3 { display: flex; justify-content: space-between; margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.retrieval-results h3 span { color: #85877d; font-family: Consolas, monospace; font-size: 11px; font-weight: 400; }
+.retrieval-summary { margin: 0 0 13px; color: #77796f; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.retrieval-list { display: grid; gap: 10px; margin: 0; padding-left: 27px; }
+.retrieval-card { padding: 12px; border: 1px solid #e7e7e1; border-radius: 6px; background: #fff; }
+.retrieval-card__heading { display: grid; gap: 5px; color: #77796f; font-size: 10px; }
+.retrieval-card__heading strong { color: #41443a; font-size: 11px; }
+.retrieval-card p { margin: 10px 0; color: #55584f; font-size: 12px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.retrieval-card small { color: #77796f; font-family: Consolas, monospace; font-size: 10px; }
+@media (max-width: 600px) { .retrieval-panel { margin: -22px auto 48px; padding: 18px; }.retrieval-form__controls { flex-wrap: wrap; }.retrieval-form__controls button { min-height: 40px; } }
 @media (max-width: 600px) { .documents-panel { margin-bottom: 48px; padding: 18px; }.upload-form__controls { flex-direction: column; }.upload-form button { min-height: 40px; }.document-row { gap: 9px; } }

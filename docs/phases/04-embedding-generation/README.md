@@ -54,3 +54,5 @@ The model repository config declares `max_seq_length: 256` and hidden size 384 (
 Phase 03's approximate default changed from 500/100 to 200/40 to provide subword/special-token headroom. This is not a guarantee because its word/punctuation approximation differs from the model tokenizer. Existing documents need re-chunking to adopt the new default. Runtime validation remains authoritative. A re-chunk removes prior embeddings for that document.
 
 The current environment has no Sentence Transformers, Transformers, or Torch installed, and has no local document database to inspect. Thus no real chunk truncation percentage or model runtime result is available here. The tests use a deterministic fake model, with a separate opt-in real-model smoke test. See [embedding architecture](../../architecture/embedding-generation.md).
+
+Phase 04.1 adds an immutable model revision, library version metadata, storage protocol and lifecycle recovery checks. The current phase tracker remains In Progress until the verification requirements are run successfully. See [Phase 04.1](../04.1-embedding-verification-and-hardening/README.md).

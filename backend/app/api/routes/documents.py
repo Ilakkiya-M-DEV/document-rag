@@ -6,12 +6,16 @@ from app.api.dependencies import (
     get_chunking_service,
     get_document_service,
     get_embedding_artifact_store,
+    get_vector_store,
 )
 from app.api.schemas.chunks import ChunkListResponse, ChunkMetadata
 from app.api.schemas.documents import DocumentMetadata
 from app.chunking.service import ChunkingService
-from app.embeddings.storage import LocalEmbeddingArtifactStore
+from app.embeddings.exceptions import EmbeddingStorageError
+from app.embeddings.storage import EmbeddingArtifactStore
 from app.services.document_service import DocumentService
+from app.vector_store.exceptions import VectorStoreError
+from app.vector_store.protocol import VectorStore
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -62,12 +66,47 @@ def delete_document(
     document_id: str,
     service: Annotated[DocumentService, Depends(get_document_service)],
     artifacts: Annotated[
-        LocalEmbeddingArtifactStore, Depends(get_embedding_artifact_store)
+        EmbeddingArtifactStore, Depends(get_embedding_artifact_store)
     ],
+    vectors: Annotated[VectorStore, Depends(get_vector_store)],
 ) -> Response:
     service.get_document(document_id)
-    artifacts.delete(document_id)
-    service.delete_document(document_id)
+    try:
+        previous_artifact = artifacts.read(document_id)
+    except EmbeddingStorageError:
+        # A corrupt artifact should not prevent deleting the owning document.
+        previous_artifact = None
+    previous_vectors = vectors.get_by_document(document_id)
+    try:
+        vectors.delete_document(document_id)
+    except Exception as delete_error:
+        try:
+            if previous_vectors:
+                vectors.replace_document(previous_vectors)
+        except Exception as restore_error:
+            raise VectorStoreError(
+                "Vector deletion was interrupted and its records could not be restored."
+            ) from restore_error
+        raise delete_error
+    try:
+        artifacts.delete(document_id)
+        service.delete_document(document_id)
+    except Exception:
+        try:
+            if previous_vectors:
+                vectors.replace_document(previous_vectors)
+        except Exception as restore_error:
+            raise VectorStoreError(
+                "Document deletion failed and its vector records could not be restored."
+            ) from restore_error
+        if previous_artifact is not None:
+            try:
+                artifacts.write(document_id, previous_artifact)
+            except Exception as restore_error:
+                raise VectorStoreError(
+                    "Document deletion failed and saved embedding data could not be restored."
+                ) from restore_error
+        raise
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -79,12 +118,10 @@ def delete_document(
 def chunk_document(
     document_id: str,
     service: Annotated[ChunkingService, Depends(get_chunking_service)],
-    artifacts: Annotated[
-        LocalEmbeddingArtifactStore, Depends(get_embedding_artifact_store)
-    ],
+    vectors: Annotated[VectorStore, Depends(get_vector_store)],
 ) -> ChunkListResponse:
     chunks = service.chunk_document(document_id)
-    artifacts.delete(document_id)
+    vectors.delete_document(document_id)
     return ChunkListResponse(
         document_id=document_id,
         chunking_status="completed",

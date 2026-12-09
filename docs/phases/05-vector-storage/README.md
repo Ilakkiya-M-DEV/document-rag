@@ -1,52 +1,48 @@
-# Phase 05: Vector Storage
+# Phase 05: ChromaDB Integration
 
-## 1. Objective
+## Objective and scope
 
-Persist chunk text, embeddings, and source metadata in a local ChromaDB collection and retrieve stored records by stable identity.
+Persist Phase 04 embeddings using local persistent ChromaDB and support collection inspection and migration from JSON. Semantic similarity retrieval, query embeddings, chat, Ollama, and hosted services are out of scope.
 
-## 2. Problem being solved
+ChromaDB is used because its official Python client supports local on-disk persistence and collection-level metadata/configuration, while accepting vectors produced by our existing model service. This gives Phase 05 a durable local vector store without starting a separate server or delegating embedding generation to the database.
 
-Generated vectors need durable local storage linked to the text and provenance required for retrieval and citations.
+## Implementation
 
-## 3. Technical concepts to understand
+- `chromadb==1.5.9` is pinned. One `PersistentClient` is cached per configured persistence path.
+- The collection adapter supplies external embeddings explicitly and disables Chroma embedding functions. Chunk text remains authoritative in SQLite and is not copied to Chroma.
+- A collection name is the configured prefix plus the first 16 hex characters of SHA-256 over canonical model name, revision, dimension, and three runtime library versions. Collection metadata stores the complete identity; HNSW configuration uses the configured distance metric.
+- Generation upserts current vectors, then reconciles stale document records. IDs are stable and upsert makes retries repeatable. Inspection reports empty/ready/partial storage and removes records whose chunk IDs no longer exist.
+- `POST /api/documents/{document_id}/embeddings/migrate` validates legacy JSON provenance and current chunk IDs, upserts compatible records, reports imported/skipped/failed counts, and retains the source JSON artifact.
+- Document deletion snapshots and removes vectors, then restores them if a later local delete fails. Re-chunking removes vectors after the new SQLite chunk set is saved.
+- `GET /api/embeddings/storage` reports collection metadata and counts. Per-document embedding inspection returns storage status, collection name, stored count, model/revision, dimension, and metric.
 
-Collections, persistent client, IDs, metadata constraints, embedding dimensions, upsert/delete, collection configuration, and schema/model version compatibility.
+## Configuration
 
-## 4. Implementation requirements
+Set `CHROMA_PERSIST_DIRECTORY`, `CHROMA_COLLECTION_PREFIX`, and `CHROMA_DISTANCE_METRIC` in the backend environment. Defaults are `backend/data/chroma`, `document_chunks`, and `cosine`. `backend/data/` is ignored by Git.
 
-Wrap ChromaDB behind a small storage module. Configure persistence path and collection deliberately. Store chunk IDs, text, vectors, and serializable source metadata. Define duplicate-ingest behavior and deletion semantics. Do not hide storage operations in routes.
+## Verification
 
-## 5. Expected input and output
+Backend tests use deterministic vectors and an in-memory fake Chroma client. An additional temporary-directory test exercises `PersistentClient` reopening without loading the real Sentence Transformers model. Run from `backend/`:
 
-Input: validated chunk records and matching vectors. Output: persisted collection entries addressable by ID and retrievable with their text and metadata.
+```powershell
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+pytest -q tests/test_vector_store.py
+pytest -q tests/test_embeddings.py tests/test_embeddings_api.py
+```
 
-## 6. Components involved
+Frontend checks from `frontend/`:
 
-Vector store adapter, collection configuration, embedding output, local data directory policy, and storage integration tests.
+```powershell
+npx tsc -b --pretty false
+npm test
+npm run build
+```
 
-## 7. Dependencies
+Verification results are recorded in `IMPLEMENTATION_LOG.md`. Phase 04.1's real embedding smoke test remains environment-blocked; Phase 05 storage tests use fake vectors and do not claim real model inference.
 
-ChromaDB plus approved embedding outputs. Keep generated database files out of Git.
+## Limitations and recovery
 
-## 8. Testing strategy
+SQLite and Chroma do not share a transaction. If generation or cleanup reports an error after a Chroma write, retry generation; stable IDs upsert current chunks and the reconciliation pass retries deletion. Inspection reports partial sets. Document deletion attempts a compensating restore if document/file deletion fails. Legacy JSON with missing revision or library provenance is skipped until re-generated. JSON artifacts are never removed by the migration action.
 
-Use a temporary local collection to test add/upsert, retrieval by ID, metadata/text integrity, duplicate behavior, deletion if in scope, and reopen persistence. Do not require external services.
-
-## 9. Acceptance criteria
-
-Records persist locally with traceable metadata; repeated ingestion behavior is predictable; tests isolate generated data; model/collection mismatch errors are clear.
-
-## 10. Completion checklist
-
-- [ ] Persistence and collection configuration documented.
-- [ ] Storage adapter implemented.
-- [ ] Persistence and identity tests pass.
-- [ ] Local database artifacts ignored by Git.
-
-## 11. Status
-
-**Not Started**
-
-## 12. Implementation notes and decisions
-
-Keep Chroma-specific types behind the adapter so API and processing code depend on project-level operations rather than vendor calls.
+At the end of the Phase 05 milestone, no similarity-search API was present. Phase 06 now adds document-scoped search; see [Phase 06](../06-semantic-retrieval/README.md).

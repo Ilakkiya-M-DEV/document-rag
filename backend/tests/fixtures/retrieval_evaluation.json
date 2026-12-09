@@ -1,0 +1,40 @@
+{
+  "description": "Small synthetic cosine-ranking fixture for retrieval metric sanity checks; not a Sentence Transformers quality benchmark.",
+  "chunks": [
+    {"chunk_id": "chunk-annual-training", "text": "Security awareness training is required annually.", "vector": [1.0, 0.0, 0.0]},
+    {"chunk_id": "chunk-incident-reporting", "text": "Report security incidents as soon as they are identified.", "vector": [0.0, 1.0, 0.0]},
+    {"chunk_id": "chunk-office-location", "text": "The security office is located on the second floor.", "vector": [0.0, 0.0, 1.0]},
+    {"chunk_id": "chunk-training-policy", "text": "Annual training covers security policies and awareness.", "vector": [0.8, 0.2, 0.0]}
+  ],
+  "cases": [
+    {
+      "question": "How often is security awareness training required?",
+      "query_vector": [1.0, 0.0, 0.0],
+      "top_k": 2,
+      "expected_relevant_chunk_ids": ["chunk-annual-training", "chunk-training-policy"],
+      "actual_retrieved_chunk_ids": ["chunk-annual-training", "chunk-training-policy"],
+      "precision_at_k": 1.0,
+      "recall_at_k": 1.0
+    },
+    {
+      "question": "When should a security incident be reported?",
+      "query_vector": [0.0, 1.0, 0.0],
+      "top_k": 2,
+      "expected_relevant_chunk_ids": ["chunk-incident-reporting"],
+      "actual_retrieved_chunk_ids": ["chunk-incident-reporting", "chunk-training-policy"],
+      "precision_at_k": 0.5,
+      "recall_at_k": 1.0
+    },
+    {
+      "question": "Where is the security office?",
+      "query_vector": [0.0, 0.0, 1.0],
+      "top_k": 1,
+      "expected_relevant_chunk_ids": ["chunk-office-location"],
+      "actual_retrieved_chunk_ids": ["chunk-office-location"],
+      "precision_at_k": 1.0,
+      "recall_at_k": 1.0
+    }
+  ],
+  "mean_precision_at_k": 0.8333333333,
+  "mean_recall_at_k": 1.0
+}

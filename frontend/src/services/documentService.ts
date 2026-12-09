@@ -1,4 +1,4 @@
-import { deleteRequest, getJson, postForm, postRequest } from './api/apiClient'
+import { deleteRequest, getJson, postForm, postJson, postRequest } from './api/apiClient'
 
 export interface DocumentMetadata {
   document_id: string
@@ -35,10 +35,19 @@ export interface EmbeddingBatchSummary {
   chunks_processed: number
   embedding_count: number
   embedding_model: string
+  model_revision: string
   embedding_dimension: number | null
   max_seq_length: number | null
+  sentence_transformers_version: string | null
+  transformers_version: string | null
+  torch_version: string | null
   truncated_chunk_count: number
-  processing_status: 'not_started' | 'completed'
+  processing_status: 'not_started' | 'completed' | 'partial'
+  vector_storage_status: 'empty' | 'ready' | 'partial'
+  collection_name: string | null
+  stored_embedding_count: number
+  collection_record_count: number
+  distance_metric: string
 }
 
 export interface EmbeddingMetadata {
@@ -51,8 +60,12 @@ export interface EmbeddingMetadata {
   page_end: number | null
   original_filename: string
   embedding_model: string
+  model_revision: string | null
   embedding_dimension: number
   max_seq_length: number
+  sentence_transformers_version: string | null
+  transformers_version: string | null
+  torch_version: string | null
   token_count: number
   generated_at: string
 }
@@ -60,6 +73,26 @@ export interface EmbeddingMetadata {
 export interface EmbeddingInspectionResponse {
   summary: EmbeddingBatchSummary
   embeddings: EmbeddingMetadata[]
+  storage: VectorStorageSummary
+}
+
+export interface VectorStorageSummary {
+  status: 'empty' | 'ready' | 'partial'
+  collection_name: string | null
+  stored_embedding_count: number
+  collection_record_count: number
+  embedding_model: string | null
+  model_revision: string | null
+  embedding_dimension: number | null
+  distance_metric: string
+}
+
+export interface EmbeddingMigrationReport {
+  document_id: string
+  imported_count: number
+  skipped_count: number
+  failed_count: number
+  issues: { embedding_id: string | null; reason: string }[]
 }
 
 export interface EmbeddingVectorPreview {
@@ -67,6 +100,38 @@ export interface EmbeddingVectorPreview {
   chunk_text: string
   vector_dimension: number
   vector_preview: number[]
+}
+
+export interface SemanticSearchRequest {
+  query: string
+  top_k: number
+}
+
+export interface SemanticSearchResult {
+  embedding_id: string
+  document_id: string
+  chunk_id: string
+  chunk_index: number
+  page_number: number | null
+  page_start: number | null
+  page_end: number | null
+  original_filename: string
+  text: string
+  distance: number
+}
+
+export interface SemanticSearchResponse {
+  query: string
+  document_id: string
+  document_filename: string
+  embedding_model: string
+  model_revision: string
+  collection_name: string
+  distance_metric: 'cosine' | 'l2' | 'ip' | string
+  requested_top_k: number
+  result_count: number
+  stale_references_skipped: number
+  results: SemanticSearchResult[]
 }
 
 export async function uploadDocument(file: File): Promise<DocumentMetadata> {
@@ -111,5 +176,21 @@ export function getEmbeddingPreview(
 ): Promise<EmbeddingVectorPreview> {
   return getJson<EmbeddingVectorPreview>(
     `/api/documents/${encodeURIComponent(documentId)}/embeddings/${encodeURIComponent(embeddingId)}`,
+  )
+}
+
+export function migrateDocumentEmbeddings(documentId: string): Promise<EmbeddingMigrationReport> {
+  return postRequest<EmbeddingMigrationReport>(
+    `/api/documents/${encodeURIComponent(documentId)}/embeddings/migrate`,
+  )
+}
+
+export function searchDocument(
+  documentId: string,
+  request: SemanticSearchRequest,
+): Promise<SemanticSearchResponse> {
+  return postJson<SemanticSearchResponse, SemanticSearchRequest>(
+    `/api/documents/${encodeURIComponent(documentId)}/search`,
+    request,
   )
 }

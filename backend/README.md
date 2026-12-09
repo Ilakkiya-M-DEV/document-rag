@@ -2,7 +2,7 @@
 
 ## Responsibilities
 
-The backend exposes the REST API. It accepts PDF and UTF-8 TXT documents, extracts text, generates inspectable chunks, and creates Sentence Transformer embeddings. Vector database storage, retrieval, and chat remain later phases.
+The backend exposes the REST API. It accepts PDF and UTF-8 TXT documents, extracts text, generates inspectable chunks, creates Sentence Transformer embeddings, persists externally generated vectors in local ChromaDB, and retrieves ranked source passages for a selected document. Chat and answer generation remain later phases.
 
 ## Stack and folders
 
@@ -14,7 +14,8 @@ The backend exposes the REST API. It accepts PDF and UTF-8 TXT documents, extrac
 - `app/ingestion/`: upload staging, validation, extraction, normalization, and local storage.
 - `app/services/document_service.py`: document lifecycle orchestration.
 - `app/chunking/`: token approximation, boundary-aware splitting, chunk metadata, and SQLite persistence. See [chunking module](app/chunking/README.md).
-- `app/embeddings/`: model lifecycle, tokenizer-limit checks, batch encoding, metadata, and atomic JSON artifact storage.
+- `app/embeddings/`: model lifecycle, tokenizer-limit checks, batch encoding, and provenance metadata.
+- `app/vector_store/`: `VectorStore` protocol, Chroma collection compatibility, persistent vector operations, and JSON migration.
 - `app/schemas/`: validated response models.
 - `requirements.txt`: runtime dependencies; `requirements-dev.txt`: test dependencies.
 
@@ -40,7 +41,9 @@ Chunk response example:
 
 Missing documents return 404; no extracted text returns 400. PDF text preserves one-based page ranges; TXT has null page references. Scanned PDFs are not OCR processed. Client errors use `{"detail":"..."}` without local paths or document content.
 
-`POST /api/documents/{document_id}/embeddings` generates vectors for saved chunks and returns a summary. `GET /api/documents/{document_id}/embeddings` returns the summary and metadata without vectors. `GET /api/documents/{document_id}/embeddings/{embedding_id}` returns the associated chunk text and metadata with an eight-value vector preview. If chunks exceed the model's actual tokenizer limit, generation returns `422` with the over-limit count and does not save partial or truncated vectors. Re-chunking invalidates prior embedding artifacts.
+`POST /api/documents/{document_id}/embeddings` generates vectors for saved chunks and stores them in Chroma, returning model provenance and storage status. `GET /api/documents/{document_id}/embeddings` returns summary, record metadata, and storage collection status without full vectors. `GET /api/documents/{document_id}/embeddings/{embedding_id}` returns the associated SQLite chunk text and metadata with an eight-value vector preview. `GET /api/embeddings/storage` returns collection names, model compatibility metadata, distance metrics, and counts. `POST /api/documents/{document_id}/embeddings/migrate` imports compatible existing JSON records and reports imported, skipped, and failed counts; the source JSON is retained. If chunks exceed the model's actual tokenizer limit, generation returns `422` and does not persist partial or truncated vectors. Re-chunking and deletion remove obsolete Chroma records; if a cross-store operation fails, retry generation and inspect the reported partial status.
+
+`POST /api/documents/{document_id}/search` accepts `{"query":"...","top_k":5}` and returns ranked source excerpts with the actual Chroma distance. The configured model name, pinned revision, dimension, and runtime library versions must match the document's stored vectors. Query length is limited to 2,000 characters and the loaded model's tokenizer sequence limit. `top_k` defaults to `RETRIEVAL_DEFAULT_TOP_K` (5) and is limited to 1–20. Passage text and page metadata are resolved from SQLite; stale vector references are skipped and counted. Raw distance is not a similarity percentage. The endpoint does not generate an answer. See [semantic retrieval architecture](../docs/architecture/semantic-retrieval.md).
 
 Expected response (`200 OK`):
 
@@ -53,7 +56,7 @@ Expected response (`200 OK`):
 
 ## Configuration
 
-Settings are read from `APP_TITLE`, `APP_VERSION`, `LOG_LEVEL`, `CORS_ALLOWED_ORIGINS`, `DOCUMENT_STORAGE_DIR`, `DOCUMENT_DATABASE_PATH`, `MAX_UPLOAD_SIZE_MB`, `CHUNK_SIZE_TOKENS`, `CHUNK_OVERLAP_TOKENS`, `EMBEDDING_MODEL_NAME`, `EMBEDDING_DEVICE`, `EMBEDDING_BATCH_SIZE`, and `EMBEDDING_STORAGE_DIR`. Upload limit defaults to 10 MiB; chunking defaults to 200 approximate tokens with 40 overlap tokens. The default model is `sentence-transformers/all-MiniLM-L6-v2`, device selection is `auto` (CUDA if detected, otherwise CPU), batch size is 32, and artifacts are separate atomic JSON files under `backend/data/embeddings/`. Installing `requirements.txt` installs Sentence Transformers and its PyTorch runtime; the first embedding request downloads model files into the normal Hugging Face cache and therefore requires network access. Relative paths resolve beneath `backend/`. Originals, extracted text, chunks, and artifacts persist locally; logs omit document content. Never commit `.env` files or generated model/document data.
+Settings are read from `APP_TITLE`, `APP_VERSION`, `LOG_LEVEL`, `CORS_ALLOWED_ORIGINS`, `DOCUMENT_STORAGE_DIR`, `DOCUMENT_DATABASE_PATH`, `MAX_UPLOAD_SIZE_MB`, `CHUNK_SIZE_TOKENS`, `CHUNK_OVERLAP_TOKENS`, `EMBEDDING_MODEL_NAME`, `EMBEDDING_MODEL_REVISION`, `EMBEDDING_DEVICE`, `EMBEDDING_BATCH_SIZE`, `EMBEDDING_STORAGE_DIR`, `CHROMA_PERSIST_DIRECTORY`, `CHROMA_COLLECTION_PREFIX`, `CHROMA_DISTANCE_METRIC`, and `RETRIEVAL_DEFAULT_TOP_K`. Chroma defaults to `backend/data/chroma`, `document_chunks`, and `cosine` (allowed metrics: cosine, l2, ip). Retrieval defaults to top 5 and accepts at most 20. The default model is `sentence-transformers/all-MiniLM-L6-v2`, pinned to commit `5641a7880f40ebf4035d05e60c5f9b7a9c272c84`; overrides must be a 40-character commit SHA. Device selection is `auto` (CUDA if detected, otherwise CPU), batch size is 32, and legacy JSON artifacts are under `backend/data/embeddings/`. Installing `requirements.txt` installs Sentence Transformers, PyTorch, and pinned `chromadb==1.5.9`; the first embedding request downloads the pinned model into the Hugging Face cache and requires network access. Relative paths resolve beneath `backend/`. Original documents, SQLite data, JSON migration artifacts, Chroma persistence, and model files remain local. Never commit `.env` files or generated data.
 
 ## Commands
 
@@ -72,5 +75,16 @@ For backend tests, install `requirements-dev.txt` in addition to runtime depende
 pip install -r requirements-dev.txt
 pytest
 ```
+
+For actual model verification on CPU, from `backend/` after installing runtime requirements and allowing the pinned model download:
+
+```powershell
+$env:EMBEDDING_DEVICE = "cpu"
+$env:RUN_REAL_EMBEDDING_TEST = "1"
+pytest -q tests/test_real_embedding_smoke.py
+python -m scripts.verify_embedding_model
+```
+
+The command prints loaded package versions, model revision, tokenizer class, sequence limit, dimension, module/pooling details, vector finiteness and L2 norm, repeat-generation equality, and over-limit rejection.
 
 Open `/docs` on the running server for FastAPI's generated API documentation. Unexpected server errors are logged as structured JSON and return a generic 500 response without internal details.

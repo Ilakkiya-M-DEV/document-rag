@@ -1,9 +1,13 @@
 import os
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 DEFAULT_CORS_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+DEFAULT_EMBEDDING_MODEL_REVISION = "5641a7880f40ebf4035d05e60c5f9b7a9c272c84"
+MAX_RETRIEVAL_TOP_K = 20
+MAX_RETRIEVAL_QUERY_LENGTH = 2_000
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -21,9 +25,14 @@ class Settings:
     chunk_size_tokens: int
     chunk_overlap_tokens: int
     embedding_model_name: str
+    embedding_model_revision: str
     embedding_device: str
     embedding_batch_size: int
     embedding_storage_dir: Path
+    chroma_persist_directory: Path
+    chroma_collection_prefix: str
+    chroma_distance_metric: str
+    retrieval_default_top_k: int
 
 
 @lru_cache(maxsize=1)
@@ -63,6 +72,26 @@ def get_settings() -> Settings:
     ).strip()
     if not embedding_model_name:
         raise ValueError("EMBEDDING_MODEL_NAME must not be empty.")
+    embedding_model_revision = os.getenv(
+        "EMBEDDING_MODEL_REVISION", DEFAULT_EMBEDDING_MODEL_REVISION
+    ).strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{40}", embedding_model_revision):
+        raise ValueError("EMBEDDING_MODEL_REVISION must be a 40-character commit SHA.")
+    chroma_collection_prefix = os.getenv(
+        "CHROMA_COLLECTION_PREFIX", "document_chunks"
+    ).strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,39}[a-z0-9]", chroma_collection_prefix):
+        raise ValueError("CHROMA_COLLECTION_PREFIX must be 3-41 safe collection-name characters.")
+    if ".." in chroma_collection_prefix:
+        raise ValueError("CHROMA_COLLECTION_PREFIX must not contain consecutive periods.")
+    chroma_distance_metric = os.getenv("CHROMA_DISTANCE_METRIC", "cosine").strip().lower()
+    if chroma_distance_metric not in {"cosine", "l2", "ip"}:
+        raise ValueError("CHROMA_DISTANCE_METRIC must be cosine, l2, or ip.")
+    retrieval_default_top_k = int(os.getenv("RETRIEVAL_DEFAULT_TOP_K", "5"))
+    if not 1 <= retrieval_default_top_k <= MAX_RETRIEVAL_TOP_K:
+        raise ValueError(
+            f"RETRIEVAL_DEFAULT_TOP_K must be between 1 and {MAX_RETRIEVAL_TOP_K}."
+        )
 
     return Settings(
         app_title=os.getenv("APP_TITLE", "Document RAG API"),
@@ -81,12 +110,20 @@ def get_settings() -> Settings:
         chunk_size_tokens=chunk_size_tokens,
         chunk_overlap_tokens=chunk_overlap_tokens,
         embedding_model_name=embedding_model_name,
+        embedding_model_revision=embedding_model_revision,
         embedding_device=embedding_device,
         embedding_batch_size=embedding_batch_size,
         embedding_storage_dir=_configured_path(
             os.getenv("EMBEDDING_STORAGE_DIR"),
             BACKEND_DIR / "data" / "embeddings",
         ),
+        chroma_persist_directory=_configured_path(
+            os.getenv("CHROMA_PERSIST_DIRECTORY"),
+            BACKEND_DIR / "data" / "chroma",
+        ),
+        chroma_collection_prefix=chroma_collection_prefix,
+        chroma_distance_metric=chroma_distance_metric,
+        retrieval_default_top_k=retrieval_default_top_k,
     )
 
 

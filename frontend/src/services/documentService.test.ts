@@ -9,6 +9,7 @@ import {
   getEmbeddingPreview,
   listDocuments,
   uploadDocument,
+  searchDocument,
   type DocumentMetadata,
 } from './documentService'
 import { mockJsonResponse } from '../test/mockResponse'
@@ -28,17 +29,31 @@ describe('documentService', () => {
   it('generates, lists, and previews embedding artifacts through separate endpoints', async () => {
     const summary = {
       document_id: 'doc-123', chunks_processed: 1, embedding_count: 1,
-      embedding_model: 'test/model', embedding_dimension: 12,
-      max_seq_length: 256, truncated_chunk_count: 0, processing_status: 'completed' as const,
+      embedding_model: 'test/model', model_revision: 'a'.repeat(40), embedding_dimension: 12,
+      max_seq_length: 256, sentence_transformers_version: '5.0.0',
+      transformers_version: '4.0.0', torch_version: '2.0.0',
+      truncated_chunk_count: 0, processing_status: 'completed' as const,
+      vector_storage_status: 'ready' as const, collection_name: 'document_chunks_abcd1234',
+      stored_embedding_count: 1, collection_record_count: 10, distance_metric: 'cosine',
     }
     const metadata = {
       embedding_id: 'embed-1', chunk_id: 'chunk-1', document_id: 'doc-123',
       chunk_index: 0, page_number: 1, page_start: 1, page_end: 1,
-      original_filename: 'source.pdf', embedding_model: 'test/model',
-      embedding_dimension: 12, max_seq_length: 256, token_count: 5,
+      original_filename: 'source.pdf', embedding_model: 'test/model', model_revision: 'a'.repeat(40),
+      embedding_dimension: 12, max_seq_length: 256, sentence_transformers_version: '5.0.0',
+      transformers_version: '4.0.0', torch_version: '2.0.0', token_count: 5,
       generated_at: '2026-12-08T10:00:00+00:00',
     }
-    const inspection = { summary, embeddings: [metadata] }
+    const inspection = {
+      summary,
+      embeddings: [metadata],
+      storage: {
+        status: 'ready' as const, collection_name: 'document_chunks_abcd1234',
+        stored_embedding_count: 1, collection_record_count: 10,
+        embedding_model: 'test/model', model_revision: 'a'.repeat(40),
+        embedding_dimension: 12, distance_metric: 'cosine',
+      },
+    }
     const preview = {
       embedding: metadata,
       chunk_text: 'Associated chunk text',
@@ -115,6 +130,23 @@ describe('documentService', () => {
       expect.stringContaining('/api/documents'),
       expect.objectContaining({ method: undefined }),
     )
+  })
+
+  it('posts a semantic search query as JSON', async () => {
+    const response = {
+      query: 'How often?', document_id: 'doc-123', document_filename: 'notes.txt',
+      embedding_model: 'test/model', model_revision: 'a'.repeat(40),
+      collection_name: 'document_chunks_abcd', distance_metric: 'cosine',
+      requested_top_k: 3, result_count: 0, stale_references_skipped: 0, results: [],
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(mockJsonResponse(response)))
+
+    await expect(searchDocument('doc/123', { query: 'How often?', top_k: 3 })).resolves.toEqual(response)
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toContain('/api/documents/doc%2F123/search')
+    expect(init?.method).toBe('POST')
+    expect(new Headers(init?.headers).get('Content-Type')).toBe('application/json')
+    expect(init?.body).toBe(JSON.stringify({ query: 'How often?', top_k: 3 }))
   })
 
   it('deletes by URL-encoded document ID and handles an empty 204 response', async () => {

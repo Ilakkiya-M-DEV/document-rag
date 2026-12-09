@@ -2,16 +2,27 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from app.api.dependencies import get_embedding_generation_service
+from app.api.dependencies import (
+    get_embedding_generation_service,
+    get_embedding_migration_service,
+    get_vector_store,
+)
 from app.api.schemas.embeddings import (
     EmbeddingBatchSummary,
     EmbeddingInspectionResponse,
+    EmbeddingMigrationResponse,
     EmbeddingMetadata,
     EmbeddingVectorPreview,
+    CollectionSummaryResponse,
+    VectorStorageOverview,
+    VectorStorageResponse,
 )
 from app.embeddings.generation_service import EmbeddingGenerationService
+from app.vector_store.migration import EmbeddingMigrationService
+from app.vector_store.protocol import VectorStore
 
 router = APIRouter(prefix="/documents", tags=["embeddings"])
+storage_router = APIRouter(prefix="/embeddings", tags=["vector storage"])
 VECTOR_PREVIEW_SIZE = 8
 
 
@@ -41,9 +52,20 @@ def inspect_embeddings(
     ],
 ) -> EmbeddingInspectionResponse:
     summary, records = service.inspect(document_id)
+    storage = VectorStorageResponse(
+        status=summary.vector_storage_status,
+        collection_name=summary.collection_name,
+        stored_embedding_count=summary.stored_embedding_count,
+        collection_record_count=summary.collection_record_count,
+        embedding_model=summary.embedding_model if records else None,
+        model_revision=summary.model_revision if records else None,
+        embedding_dimension=summary.embedding_dimension if records else None,
+        distance_metric=summary.distance_metric,
+    )
     return EmbeddingInspectionResponse(
         summary=EmbeddingBatchSummary.from_batch(summary),
         embeddings=[EmbeddingMetadata.from_record(record) for record in records],
+        storage=storage,
     )
 
 
@@ -65,4 +87,41 @@ def inspect_embedding(
         chunk_text=chunk_text,
         vector_dimension=len(record.vector),
         vector_preview=record.vector[:VECTOR_PREVIEW_SIZE],
+    )
+
+
+@router.post(
+    "/{document_id}/embeddings/migrate",
+    response_model=EmbeddingMigrationResponse,
+    summary="Import a compatible legacy JSON embedding artifact into Chroma",
+)
+def migrate_document_embeddings(
+    document_id: str,
+    service: Annotated[EmbeddingMigrationService, Depends(get_embedding_migration_service)],
+) -> EmbeddingMigrationResponse:
+    return EmbeddingMigrationResponse.from_report(service.migrate_document(document_id))
+
+
+@storage_router.get(
+    "/storage",
+    response_model=VectorStorageOverview,
+    summary="Inspect persistent vector collections",
+)
+def inspect_vector_storage(
+    store: Annotated[VectorStore, Depends(get_vector_store)],
+) -> VectorStorageOverview:
+    collections = store.collection_summaries()
+    return VectorStorageOverview(
+        total_embedding_count=sum(collection.record_count for collection in collections),
+        collections=[
+            CollectionSummaryResponse(
+                name=collection.name,
+                embedding_model=collection.embedding_model,
+                model_revision=collection.model_revision,
+                embedding_dimension=collection.embedding_dimension,
+                distance_metric=collection.distance_metric,
+                record_count=collection.record_count,
+            )
+            for collection in collections
+        ],
     )

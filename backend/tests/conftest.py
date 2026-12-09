@@ -6,11 +6,13 @@ from fastapi.testclient import TestClient
 
 from app.api.dependencies import get_chunking_service
 from app.api.dependencies import get_document_service
+from app.api.dependencies import get_vector_store
 from app.chunking.config import ChunkingConfig
 from app.chunking.repository import SQLiteChunkRepository
 from app.chunking.service import ChunkingService
 from app.main import app
 from app.services.document_service import DocumentService
+from tests.fakes import InMemoryVectorStore
 
 
 @pytest.fixture
@@ -24,7 +26,9 @@ def document_service(tmp_path: Path) -> DocumentService:
 
 @pytest.fixture
 def api_client(document_service: DocumentService):
+    vectors = InMemoryVectorStore()
     app.dependency_overrides[get_document_service] = lambda: document_service
+    app.dependency_overrides[get_vector_store] = lambda: vectors
     app.dependency_overrides[get_chunking_service] = lambda: ChunkingService(
         documents=document_service,
         repository=SQLiteChunkRepository(document_service.repository.database_path),

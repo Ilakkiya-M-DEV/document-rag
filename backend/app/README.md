@@ -2,11 +2,11 @@
 
 ## Purpose and responsibilities
 
-Contains the FastAPI application and backend modules that implement the HTTP boundary and, in later approved phases, document/RAG processing.
+Contains the FastAPI application and backend modules that implement the HTTP boundary and approved document/RAG processing phases.
 
 ## What belongs here
 
-Application construction, route modules, validated schemas, and cohesive domain modules. Add subpackages for ingestion, chunking, embeddings, retrieval, generation, or vector storage only when the corresponding phase is active.
+Application construction, route modules, validated schemas, and cohesive domain modules. Active modules include ingestion, chunking, embeddings, vector storage, and Phase 06 semantic retrieval.
 
 ## What does not belong here
 
@@ -14,8 +14,8 @@ Frontend code, uploaded user documents, generated model files, secrets, or unrel
 
 ## Dependencies and interactions
 
-The current app depends on FastAPI and Uvicorn. The frontend calls its REST API. Future modules should keep processing separate from route handlers and declare dependencies in `backend/requirements.txt`.
+The app depends on FastAPI, Uvicorn, Sentence Transformers, and ChromaDB. The frontend calls its REST API. Processing and storage remain separate from route handlers, with runtime dependencies declared in `backend/requirements.txt`.
 
 ## Implementation status
 
-`main.py` creates the API, loads settings, configures CORS and JSON logs, and handles unexpected errors. `api/routes/health.py` implements `GET /api/health` using the response schema in `schemas/health.py`. RAG modules are not implemented.
+`main.py` creates the API, loads settings, configures CORS and JSON logs, and handles unexpected errors. The API exposes health, document, chunk, embedding, migration, vector-storage inspection, and document-scoped semantic search routes. `vector_store/` persists and searches vectors locally with ChromaDB; Phase 06 returns source passages only and does not generate answers.

@@ -104,25 +104,51 @@ describe('DocumentManager', () => {
   it('generates embeddings and previews only a small part of the vector', async () => {
     const summary = {
       document_id: 'doc-123', chunks_processed: 1, embedding_count: 1,
-      embedding_model: 'test/model', embedding_dimension: 12,
-      max_seq_length: 256, truncated_chunk_count: 0, processing_status: 'completed',
+      embedding_model: 'test/model', model_revision: 'a'.repeat(40), embedding_dimension: 12,
+      max_seq_length: 256, sentence_transformers_version: '5.0.0',
+      transformers_version: '4.0.0', torch_version: '2.0.0',
+      truncated_chunk_count: 0, processing_status: 'completed',
+      vector_storage_status: 'ready', collection_name: 'document_chunks_abcd1234',
+      stored_embedding_count: 1, collection_record_count: 10, distance_metric: 'cosine',
     }
     const metadata = {
       embedding_id: 'embed-1', chunk_id: 'chunk-1', document_id: 'doc-123',
       chunk_index: 0, page_number: null, page_start: null, page_end: null,
-      original_filename: 'notes.txt', embedding_model: 'test/model',
-      embedding_dimension: 12, max_seq_length: 256, token_count: 5,
+      original_filename: 'notes.txt', embedding_model: 'test/model', model_revision: 'a'.repeat(40),
+      embedding_dimension: 12, max_seq_length: 256, sentence_transformers_version: '5.0.0',
+      transformers_version: '4.0.0', torch_version: '2.0.0', token_count: 5,
       generated_at: '2026-12-08T10:00:00+00:00',
     }
     vi.mocked(fetch)
       .mockResolvedValueOnce(mockJsonResponse([record]))
       .mockResolvedValueOnce(mockJsonResponse(summary))
-      .mockResolvedValueOnce(mockJsonResponse({ summary, embeddings: [metadata] }))
+      .mockResolvedValueOnce(mockJsonResponse({
+        summary, embeddings: [metadata],
+        storage: {
+          status: 'ready', collection_name: 'document_chunks_abcd1234',
+          stored_embedding_count: 1, collection_record_count: 10,
+          embedding_model: 'test/model', model_revision: 'a'.repeat(40),
+          embedding_dimension: 12, distance_metric: 'cosine',
+        },
+      }))
       .mockResolvedValueOnce(mockJsonResponse({
         embedding: metadata,
         chunk_text: 'Associated chunk text.',
         vector_dimension: 12,
         vector_preview: [0.123456, -0.5],
+      }))
+      .mockResolvedValueOnce(mockJsonResponse({
+        document_id: 'doc-123', imported_count: 1, skipped_count: 0, failed_count: 0, issues: [],
+      }))
+      .mockResolvedValueOnce(mockJsonResponse({
+        summary,
+        embeddings: [metadata],
+        storage: {
+          status: 'ready', collection_name: 'document_chunks_abcd1234',
+          stored_embedding_count: 1, collection_record_count: 10,
+          embedding_model: 'test/model', model_revision: 'a'.repeat(40),
+          embedding_dimension: 12, distance_metric: 'cosine',
+        },
       }))
     render(<DocumentManager />)
 
@@ -131,10 +157,13 @@ describe('DocumentManager', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Generate embeddings' }))
 
-    expect(await screen.findByText(/test\/model · 12 dimensions · 256 max sequence tokens/)).toBeInTheDocument()
+    expect(await screen.findByText(/test\/model@aaaaaaaaaaaa/)).toBeInTheDocument()
+    expect(screen.getByTestId('vector-storage-summary')).toHaveTextContent('Vector storage: ready')
     fireEvent.click(screen.getByRole('button', { name: 'Preview vector' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Associated chunk text.')
     expect(screen.getByRole('status')).toHaveTextContent('first 2: [0.1235, -0.5000]')
+    fireEvent.click(screen.getByRole('button', { name: 'Import legacy JSON embeddings' }))
+    expect(await screen.findByTestId('migration-report')).toHaveTextContent('1 imported, 0 skipped, 0 failed')
     expect(screen.getByText(/12 values/)).toBeInTheDocument()
   })
 })
